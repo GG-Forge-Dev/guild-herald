@@ -10,11 +10,16 @@ local PREFIX = "GHERALD"
 local PROTOCOL = "1"
 local MAX_MSG = 255
 local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
-
+local TURN_SIZE = 2     -- members who see the button at the same time
+local TURN_SECONDS = 30 -- then the turn passes to the next ones
 
 local db            -- GuildHeraldDB (account wide)
 local dismissed = {} -- maps hidden with right click until the next zone change
 local lastStateHeard = 0
+local presence = {}      -- member name -> zone mapID, from hidden addon messages
+local online = {}        -- member name -> true, from the guild roster
+local rosterDirty = true
+local presenceSent       -- last zone we announced (0 = not available)
 local button
 
 -- Helpers ------------------------------------------------------------------
@@ -143,6 +148,65 @@ local function SendAddon(text)
     end
 end
 
+-- Turns ---------------------------------------------------------------------
+-- Every client knows which members with the addon are in each zone. They all
+-- sort those names the same way and, every TURN_SECONDS, the next TURN_SIZE
+-- names get the button. No server is needed and nothing shows in any chat.
+
+local function RequestRoster()
+    if C_GuildInfo and C_GuildInfo.GuildRoster then
+        C_GuildInfo.GuildRoster()
+    elseif GuildRoster then
+        GuildRoster()
+    end
+end
+
+local function UpdateOnline()
+    if not rosterDirty then return end
+    rosterDirty = false
+    wipe(online)
+    for i = 1, GetNumGuildMembers() do
+        local name, _, _, _, _, _, _, _, isOnline = GetGuildRosterInfo(i)
+        if name and isOnline then online[ShortName(name)] = true end
+    end
+end
+
+-- Returns whether it is our turn in this zone, who has the turn, and the
+-- seconds until the turn changes (nil when everyone has the button).
+local function Turn(mapID)
+    UpdateOnline()
+    local me = PlayerName()
+    local names = { me }
+    for name, zone in pairs(presence) do
+        if zone == mapID and name ~= me and (online[name] or next(online) == nil) then
+            names[#names + 1] = name
+        end
+    end
+    if #names <= TURN_SIZE then return true, names, nil end
+    table.sort(names)
+    local now = GetServerTime()
+    local groups = math.ceil(#names / TURN_SIZE)
+    local slot = math.floor(now / TURN_SECONDS) % groups
+    local first = slot * TURN_SIZE + 1
+    local current, mine = {}, false
+    for i = first, math.min(first + TURN_SIZE - 1, #names) do
+        current[#current + 1] = names[i]
+        if names[i] == me then mine = true end
+    end
+    return mine, current, TURN_SECONDS - now % TURN_SECONDS
+end
+
+local function SendPresence(force)
+    local zone = 0
+    if db and db.enabled and GuildKey() and not IsInInstance() then
+        zone = CurrentZone() or 0
+    end
+    if force or zone ~= presenceSent then
+        presenceSent = zone
+        SendAddon("Z|" .. zone)
+    end
+end
+
 -- Button -------------------------------------------------------------------
 
 local function SavePosition(self)
@@ -164,6 +228,7 @@ end
 -- addon up right when it expires. The token drops timers that are stale.
 local Refresh
 local refreshToken = 0
+local presenceTimer = false
 
 local function ScheduleRefresh(seconds)
     refreshToken = refreshToken + 1
@@ -182,12 +247,25 @@ function Refresh()
         and not InCombatLockdown()
         and not IsInInstance()
         and not dismissed[mapID]
-    local show = eligible and IsFree(g, mapID) and GeneralChannel() ~= nil
-    if eligible and not show then
+    local free = eligible and IsFree(g, mapID)
+    local show = free and GeneralChannel() ~= nil
+    if show then
+        local mine, _, wait = Turn(mapID)
+        show = mine
+        -- Wake up when the turn passes to the next members.
+        if wait then ScheduleRefresh(wait + 0.5) end
+    elseif eligible and not free then
         local e = g.posts[tostring(mapID)]
-        if e then
-            ScheduleRefresh(math.max(1, e.t + CooldownSeconds(g) - GetServerTime() + 1))
-        end
+        ScheduleRefresh(math.max(1, e.t + CooldownSeconds(g) - GetServerTime() + 1))
+    end
+    -- Zone changes, entering an instance or turning the addon off are
+    -- announced a moment later, once the zone has settled.
+    if not presenceTimer then
+        presenceTimer = true
+        C_Timer.After(1, function()
+            presenceTimer = false
+            SendPresence(false)
+        end)
     end
     if show then
         button.mapID = mapID
@@ -214,6 +292,11 @@ function GuildHerald_Post()
     end
     if C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
         Print(L.LOCKDOWN)
+        return
+    end
+    local mine, current = Turn(mapID)
+    if not mine then
+        Print(L.NOT_YOUR_TURN:format(table.concat(current, ", ")))
         return
     end
     local channel = GeneralChannel()
@@ -297,11 +380,16 @@ local function OnAddonMessage(prefix, text, _, sender)
     if not g then return end
 
     local kind, a, b = strsplit("|", text)
-    if kind == "P" then
+    if kind == "Z" then
+        local zone = tonumber(a)
+        presence[from] = zone and zone > 0 and zone or nil
+    elseif kind == "P" then
         local mapID, ts = tonumber(a), tonumber(b)
         if mapID and ts then Record(g, mapID, ts, from) end
     elseif kind == "Q" then
         local asked = GetTime()
+        -- Everyone tells the new member where they are.
+        C_Timer.After(0.5 + math.random() * 3, function() SendPresence(true) end)
         C_Timer.After(1 + math.random() * 3, function()
             -- Someone else already answered this request.
             if lastStateHeard >= asked then return end
@@ -425,10 +513,12 @@ events:SetScript("OnEvent", function(_, event, ...)
         for _, g in pairs(db.guilds) do Prune(g) end
     elseif event == "PLAYER_ENTERING_WORLD" then
         wipe(dismissed)
+        RequestRoster()
         RequestState()
         C_Timer.After(2, Refresh)
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         wipe(dismissed)
+        RequestRoster()
         -- Channels are rejoined a moment after the zone changes.
         C_Timer.After(2, Refresh)
     elseif event == "PLAYER_GUILD_UPDATE" then
@@ -436,6 +526,8 @@ events:SetScript("OnEvent", function(_, event, ...)
         Refresh()
     elseif event == "CHAT_MSG_ADDON" then
         OnAddonMessage(...)
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        rosterDirty = true
     else
         Refresh()
     end
@@ -445,6 +537,7 @@ for _, e in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
     "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHANNEL_UI_UPDATE",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT",
+    "GUILD_ROSTER_UPDATE",
 }) do
     events:RegisterEvent(e)
 end

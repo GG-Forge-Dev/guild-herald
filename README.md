@@ -11,6 +11,14 @@ Hecho por **GG Forge**. Gratis y de código abierto (licencia MIT).
 3. Si la zona está libre, aparece un botón pequeño: **"Reclutar en Tanaris"**.
 4. Al pulsarlo, el mensaje sale por el canal General de la zona y el addon avisa al resto de la guild. Al resto se le oculta el botón para esa zona hasta que pase el cooldown.
 
+### Turnos de 2 en 2
+
+Si hay varios miembros de la guild con el addon en la misma zona, el botón no les sale a todos a la vez: les sale a 2. Si en 30 segundos ninguno de los dos publica, el turno pasa a los 2 siguientes, y así en rueda. Así no salen varios mensajes de la misma guild a la vez. Las guilds distintas no se afectan entre sí.
+
+Cada addon avisa en secreto a la guild de en qué zona está su jugador, por el canal oculto de addons (no aparece en ningún chat). Todos ordenan los nombres de la misma forma y llegan solos a la misma conclusión de a quién le toca, sin servidor. Si con la tecla asignada intentas publicar fuera de tu turno, el addon te dice a quién le toca.
+
+Para que los turnos funcionen, todos tienen que tener la misma versión del addon.
+
 ¿Por qué hace falta el clic? Blizzard no deja que un addon escriba en canales públicos sin una acción tuya (clic o tecla). Es una protección contra bots de spam, así que el addon nunca publica solo.
 
 No aparece en mazmorras, banda, campos de batalla ni arenas, ni durante el combate.
@@ -87,15 +95,22 @@ Con dos personas de la guild (A y B), las dos con el addon:
 4. B hace `/reload` o reconecta dentro de los 5 minutos: a los ~5 segundos pide el estado a la guild y sigue sin mostrar el botón en la zona de A.
 5. A y B en la misma zona libre: cuando uno publica, al otro se le oculta el botón en un momento.
 
+Turnos (hacen falta 3 o más personas de la guild en la misma zona libre):
+
+1. Solo 2 ven el botón.
+2. Si no publican, a los 30 segundos se les oculta y les sale a los 2 siguientes.
+3. Si uno sale de la zona, el reparto se recalcula para los que quedan.
+
 ## Protocolo
 
 Prefijo de addon `GHERALD`, canal `GUILD`:
 
+- `Z|mapID` - en qué zona está el jugador (0 si está en una instancia o tiene el addon desactivado). Se envía al cambiar de zona y cuando alguien se conecta.
 - `P|mapID|timestamp|versión` - alguien publicó en esa zona.
-- `Q` - un miembro recién conectado pide el estado.
+- `Q` - un miembro recién conectado pide el estado. Todos responden con su `Z`.
 - `S|mapID:timestamp:nombre,...` - respuesta con las zonas en cooldown. Responde un solo miembro: cada uno espera de 1 a 4 segundos al azar y no responde si ya lo hizo otro.
 
-Las zonas se identifican por el `mapID` del mapa de zona, así que funciona aunque los miembros jueguen con el cliente en idiomas distintos. Si dos miembros publican casi a la vez, queda el aviso con el timestamp más bajo. Si los dos pulsan en el mismo segundo, antes de que llegue el aviso del otro, los dos mensajes salen: el addon no puede esperar a confirmar, porque el permiso del clic se pierde si espera.
+Las zonas se identifican por el `mapID` del mapa de zona, así que funciona aunque los miembros jueguen con el cliente en idiomas distintos. Si dos miembros publican casi a la vez, queda el aviso con el timestamp más bajo. Con los turnos, eso solo puede pasar entre los 2 que tienen el turno en ese momento.
 
 ## Licencia
 
