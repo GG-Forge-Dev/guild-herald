@@ -1,0 +1,324 @@
+-- GuildHerald settings window - by GG Forge
+
+local _, ns = ...
+local L = ns.L
+
+local WEBSITE = "https://gg-forge.com"
+local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
+local WIDTH, HEIGHT = 480, 420
+
+local frame -- created the first time the window opens
+local ui = {}
+
+local function Label(parent, template, text)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
+    if text then fs:SetText(text) end
+    return fs
+end
+
+local function SetCheckLabel(check, text)
+    check.label = check.label or Label(check, "GameFontHighlight")
+    check.label:SetPoint("LEFT", check, "RIGHT", 2, 1)
+    check.label:SetText(text)
+end
+
+local function UpdateCounter()
+    local text = ns.SanitizeMessage(ui.edit:GetText())
+    local len = #text
+    ui.counter:SetText(L.UI_COUNTER:format(len))
+    if len > ns.MAX_MSG then
+        ui.counter:SetTextColor(1, 0.2, 0.2)
+    else
+        ui.counter:SetTextColor(0.7, 0.7, 0.7)
+    end
+end
+
+local function ShowStatus(text, r, g, b)
+    ui.status:SetText(text)
+    ui.status:SetTextColor(r or 0.4, g or 1, b or 0.4)
+    ui.status.token = (ui.status.token or 0) + 1
+    local token = ui.status.token
+    C_Timer.After(3, function()
+        if ui.status.token == token then ui.status:SetText("") end
+    end)
+end
+
+-- Texts that change with the language.
+local function ApplyTexts()
+    local g, key = ns.GuildData()
+    ui.title:SetText("GuildHerald")
+    ui.messageLabel:SetText(g and L.UI_MESSAGE:format(key) or L.UI_NO_GUILD)
+    ui.save:SetText(L.UI_SAVE)
+    ui.preview:SetText(L.UI_PREVIEW)
+    ui.default:SetText(L.UI_DEFAULT)
+    SetCheckLabel(ui.enabled, L.UI_ENABLED)
+    SetCheckLabel(ui.lock, L.UI_LOCK)
+    ui.languageLabel:SetText(L.UI_LANGUAGE)
+    ui.langButtons.auto:SetText(L.UI_AUTO)
+    ui.resetPos:SetText(L.UI_RESET_POS)
+    ui.credit.text:SetText(L.UI_DEVELOPED)
+    ui.linkHint:SetText(L.UI_COPY)
+    ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(math.floor(ui.cooldown:GetValue() + 0.5)))
+    UpdateCounter()
+end
+
+local function UpdateLanguageButtons()
+    local current = ns.DB().language or "auto"
+    for code, btn in pairs(ui.langButtons) do
+        if code == current then btn:LockHighlight() else btn:UnlockHighlight() end
+    end
+end
+
+-- Loads the saved values into the widgets.
+local function Load()
+    local db = ns.DB()
+    local g, key = ns.GuildData()
+    if g then
+        ui.edit:SetText(ns.GetMessage(g, key))
+        ui.edit:Enable()
+        ui.save:Enable()
+        ui.default:Enable()
+        ui.preview:Enable()
+        ui.cooldown:Enable()
+        ui.cooldown:SetValue(g.cooldown or 5)
+    else
+        ui.edit:SetText("")
+        ui.edit:Disable()
+        ui.save:Disable()
+        ui.default:Disable()
+        ui.preview:Disable()
+        ui.cooldown:Disable()
+    end
+    ui.enabled:SetChecked(db.enabled)
+    ui.lock:SetChecked(db.locked)
+    UpdateLanguageButtons()
+    ApplyTexts()
+end
+
+local function CreateWindow()
+    frame = CreateFrame("Frame", "GuildHeraldConfig", UIParent, "BasicFrameTemplateWithInset")
+    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+    tinsert(UISpecialFrames, "GuildHeraldConfig") -- closes with Escape
+
+    -- GG Forge logo as a faded background.
+    local logo = frame:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(MEDIA .. "Logo")
+    logo:SetSize(260, 260)
+    logo:SetPoint("CENTER", 0, -10)
+    logo:SetAlpha(0.12)
+
+    ui.title = Label(frame, "GameFontHighlight")
+    ui.title:SetPoint("TOP", 0, -6)
+
+    -- Message box.
+    ui.messageLabel = Label(frame, "GameFontNormal")
+    ui.messageLabel:SetPoint("TOPLEFT", 18, -36)
+
+    local box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    box:SetPoint("TOPLEFT", 16, -56)
+    box:SetSize(WIDTH - 32, 96)
+    box:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 14,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    box:SetBackdropColor(0, 0, 0, 0.6)
+    box:SetBackdropBorderColor(0.9, 0.5, 0.1, 0.9)
+
+    local scroll = CreateFrame("ScrollFrame", "GuildHeraldConfigScroll", box, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+
+    ui.edit = CreateFrame("EditBox", nil, scroll)
+    ui.edit:SetMultiLine(true)
+    ui.edit:SetAutoFocus(false)
+    ui.edit:SetFontObject(ChatFontNormal)
+    ui.edit:SetWidth(WIDTH - 72)
+    ui.edit:SetScript("OnEscapePressed", ui.edit.ClearFocus)
+    ui.edit:SetScript("OnTextChanged", UpdateCounter)
+    scroll:SetScrollChild(ui.edit)
+    box:EnableMouse(true)
+    box:SetScript("OnMouseDown", function() ui.edit:SetFocus() end)
+
+    ui.counter = Label(frame, "GameFontNormalSmall")
+    ui.counter:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", -4, -4)
+
+    ui.status = Label(frame, "GameFontNormalSmall")
+    ui.status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 4, -4)
+    ui.status:SetPoint("RIGHT", ui.counter, "LEFT", -8, 0)
+    ui.status:SetJustifyH("LEFT")
+
+    -- Message buttons.
+    local function MakeButton(width)
+        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        b:SetSize(width, 24)
+        return b
+    end
+
+    ui.save = MakeButton(120)
+    ui.save:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -24)
+    ui.save:SetScript("OnClick", function()
+        local g = ns.GuildData()
+        if not g then return end
+        local ok, err = ns.SetMessage(g, ui.edit:GetText())
+        if ok then
+            ui.edit:SetText(g.message)
+            ui.edit:ClearFocus()
+            ShowStatus(L.UI_SAVED)
+        else
+            ShowStatus(err, 1, 0.3, 0.3)
+        end
+    end)
+
+    ui.preview = MakeButton(120)
+    ui.preview:SetPoint("LEFT", ui.save, "RIGHT", 8, 0)
+    ui.preview:SetScript("OnClick", function()
+        ns.Print(L.PREVIEW)
+        DEFAULT_CHAT_FRAME:AddMessage(ns.SanitizeMessage(ui.edit:GetText()))
+    end)
+
+    ui.default = MakeButton(120)
+    ui.default:SetPoint("LEFT", ui.preview, "RIGHT", 8, 0)
+    ui.default:SetScript("OnClick", function()
+        local g, key = ns.GuildData()
+        if not g then return end
+        g.message = nil
+        ui.edit:SetText(ns.DefaultMessage(key))
+        ShowStatus(L.UI_SAVED)
+    end)
+
+    -- Options.
+    ui.enabled = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.enabled:SetPoint("TOPLEFT", ui.save, "BOTTOMLEFT", -4, -16)
+    ui.enabled:SetScript("OnClick", function(self)
+        ns.DB().enabled = self:GetChecked() and true or false
+        ns.Refresh()
+    end)
+
+    ui.lock = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.lock:SetPoint("LEFT", ui.enabled, "RIGHT", 150, 0)
+    ui.lock:SetScript("OnClick", function(self)
+        ns.DB().locked = self:GetChecked() and true or false
+    end)
+
+    ui.cooldownLabel = Label(frame, "GameFontNormal")
+    ui.cooldownLabel:SetPoint("TOPLEFT", ui.enabled, "BOTTOMLEFT", 4, -12)
+
+    ui.cooldown = CreateFrame("Slider", "GuildHeraldConfigCooldown", frame, "OptionsSliderTemplate")
+    ui.cooldown:SetPoint("TOPLEFT", ui.cooldownLabel, "BOTTOMLEFT", 0, -10)
+    ui.cooldown:SetWidth(220)
+    ui.cooldown:SetMinMaxValues(1, 60)
+    ui.cooldown:SetValueStep(1)
+    if ui.cooldown.SetObeyStepOnDrag then ui.cooldown:SetObeyStepOnDrag(true) end
+    local low = ui.cooldown.Low or _G["GuildHeraldConfigCooldownLow"]
+    local high = ui.cooldown.High or _G["GuildHeraldConfigCooldownHigh"]
+    local text = ui.cooldown.Text or _G["GuildHeraldConfigCooldownText"]
+    if low then low:SetText("1") end
+    if high then high:SetText("60") end
+    if text then text:SetText("") end
+    ui.cooldown:SetScript("OnValueChanged", function(self, value)
+        value = math.floor(value + 0.5)
+        ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(value))
+        local g = ns.GuildData()
+        if g then g.cooldown = value end
+    end)
+
+    ui.resetPos = MakeButton(140)
+    ui.resetPos:SetPoint("LEFT", ui.cooldown, "RIGHT", 40, 0)
+    ui.resetPos:SetScript("OnClick", function() ns.ResetButton() end)
+
+    -- Language.
+    ui.languageLabel = Label(frame, "GameFontNormal")
+    ui.languageLabel:SetPoint("TOPLEFT", ui.cooldown, "BOTTOMLEFT", 0, -26)
+
+    ui.langButtons = {}
+    local previous = ui.languageLabel
+    local choices = { { code = "auto" } }
+    for _, lang in ipairs(ns.LANGUAGES) do choices[#choices + 1] = lang end
+    for _, lang in ipairs(choices) do
+        local b = MakeButton(lang.code == "auto" and 64 or 44)
+        b:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+        if lang.label then b:SetText(lang.label) end
+        b:SetScript("OnClick", function()
+            local db = ns.DB()
+            db.language = lang.code ~= "auto" and lang.code or nil
+            ns.SetLanguage(db.language)
+            UpdateLanguageButtons()
+            ApplyTexts()
+            ns.Refresh()
+        end)
+        ui.langButtons[lang.code] = b
+        previous = b
+    end
+
+    -- Credit in the bottom right corner. WoW cannot open a browser, so the
+    -- link is shown in a box ready to copy.
+    ui.credit = CreateFrame("Button", nil, frame)
+    ui.credit:SetSize(190, 22)
+    ui.credit:SetPoint("BOTTOMRIGHT", -12, 10)
+    local icon = ui.credit:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(MEDIA .. "Icon")
+    icon:SetSize(20, 20)
+    icon:SetPoint("RIGHT")
+    ui.credit.text = Label(ui.credit, "GameFontNormalSmall")
+    ui.credit.text:SetPoint("RIGHT", icon, "LEFT", -4, 0)
+    ui.credit.text:SetTextColor(1, 0.6, 0.1)
+    ui.credit:SetScript("OnEnter", function() ui.credit.text:SetTextColor(1, 0.85, 0.3) end)
+    ui.credit:SetScript("OnLeave", function() ui.credit.text:SetTextColor(1, 0.6, 0.1) end)
+
+    ui.link = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    ui.link:SetSize(170, 20)
+    ui.link:SetPoint("BOTTOMLEFT", 22, 12)
+    ui.link:SetAutoFocus(false)
+    ui.link:Hide()
+    ui.linkHint = Label(frame, "GameFontDisableSmall")
+    ui.linkHint:SetPoint("BOTTOMLEFT", ui.link, "TOPLEFT", -4, 2)
+    ui.linkHint:Hide()
+
+    local function HideLink()
+        ui.link:ClearFocus()
+        ui.link:Hide()
+        ui.linkHint:Hide()
+    end
+    ui.link:SetScript("OnEscapePressed", HideLink)
+    ui.link:SetScript("OnEditFocusLost", HideLink)
+    -- Keep the text fixed: it is only there to be copied.
+    ui.link:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            self:SetText(WEBSITE)
+            self:HighlightText()
+        end
+    end)
+    ui.credit:SetScript("OnClick", function()
+        ui.link:SetText(WEBSITE)
+        ui.link:Show()
+        ui.linkHint:Show()
+        ui.link:SetFocus()
+        ui.link:HighlightText()
+    end)
+
+    frame:SetScript("OnShow", Load)
+end
+
+function ns.OpenConfig()
+    if not frame then CreateWindow() end
+    if frame:IsShown() then
+        frame:Hide()
+    else
+        frame:Show()
+    end
+end
+
+function ns.RefreshConfig()
+    if frame and frame:IsShown() then Load() end
+end

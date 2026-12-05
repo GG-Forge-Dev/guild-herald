@@ -27,10 +27,24 @@ Después **cierra el juego del todo y vuelve a abrirlo**: un addon nuevo no se c
 
 Para que el cooldown compartido funcione, los demás miembros de la guild también tienen que instalarlo.
 
+## Ventana de configuración
+
+Escribe `/herald` (sin nada más) o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
+
+- Ver y editar el mensaje de reclutamiento de tu guild, con contador de caracteres (máximo 255).
+- Guardar, ver una vista previa en tu chat o volver al mensaje por defecto.
+- Activar o desactivar el addon y bloquear el botón.
+- Cambiar el cooldown por zona (1 a 60 minutos).
+- Elegir idioma: automático (el del cliente), español, inglés o portugués.
+- Devolver el botón a su posición inicial.
+
+El fondo lleva el logo de GG Forge y en la esquina inferior derecha aparece "Desarrollado por GG Forge". Al pulsarlo se muestra el enlace a https://gg-forge.com seleccionado para copiarlo con Ctrl+C: WoW no deja que un addon abra el navegador.
+
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
+| `/herald` | Abre o cierra la ventana de configuración. |
 | `/herald msg <texto>` | Cambia el mensaje de reclutamiento de tu guild (máximo 255 caracteres). |
 | `/herald cd <minutos>` | Cooldown por zona, de 1 a 60 (5 por defecto). |
 | `/herald on` / `off` | Activa o desactiva el addon. |
@@ -41,7 +55,7 @@ Para que el cooldown compartido funcione, los demás miembros de la guild tambi�
 
 `/gherald` funciona igual que `/herald`.
 
-El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Shift + arrastrar lo mueve. También puedes asignar una tecla en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
+El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
 
 El mensaje y el cooldown se guardan por guild, así que un personaje en otra guild tiene los suyos. Si tu guild no ha puesto mensaje, se usa uno genérico con el nombre de la guild. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
 

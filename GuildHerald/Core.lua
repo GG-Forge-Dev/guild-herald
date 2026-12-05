@@ -12,7 +12,6 @@ local MAX_MSG = 255
 local TICK = 15
 
 local EOT_MESSAGE = "<END OF TIME> recluta para RAID. Buscamos: Brujo, Mago, Sacerdote DPS y Healer, Druida Healer. ¡Susurra ya!"
-local GENERIC_MESSAGE = "<%s> busca jugadores. ¡Susurra para más información!"
 
 local db            -- GuildHeraldDB (account wide)
 local dismissed = {} -- maps hidden with right click until the next zone change
@@ -53,10 +52,29 @@ local function CooldownSeconds(g)
     return (g.cooldown or 5) * 60
 end
 
+local function DefaultMessage(key)
+    if key == "END OF TIME" then return EOT_MESSAGE end
+    return L.GENERIC_MESSAGE:format(key)
+end
+
 local function GetMessage(g, key)
     if g.message and g.message ~= "" then return g.message end
-    if key == "END OF TIME" then return EOT_MESSAGE end
-    return GENERIC_MESSAGE:format(key)
+    return DefaultMessage(key)
+end
+
+-- A lone "|" is an escape code and the server rejects the message.
+local function SanitizeMessage(text)
+    text = (text or ""):gsub("[\r\n]+", " "):gsub("|", "/")
+    return strtrim(text)
+end
+
+-- Returns true, or false and the error text.
+local function SetMessage(g, text)
+    text = SanitizeMessage(text)
+    if text == "" then return false, L.MSG_EMPTY end
+    if #text > MAX_MSG then return false, L.MSG_TOO_LONG:format(#text) end
+    g.message = text
+    return true
 end
 
 local function FormatAgo(seconds)
@@ -218,6 +236,10 @@ local function CreateButton()
     end)
     button:SetScript("OnClick", function(self, mouse)
         if self.dragging then return end
+        if IsControlKeyDown() then
+            ns.OpenConfig()
+            return
+        end
         if mouse == "RightButton" then
             if self.mapID then dismissed[self.mapID] = true end
             self:Hide()
@@ -319,16 +341,8 @@ local function HandleSlash(input)
     elseif not g and (cmd == "msg" or cmd == "cd" or cmd == "status" or cmd == "preview") then
         Print(L.NO_GUILD)
     elseif cmd == "msg" then
-        -- A lone "|" is an escape code and the server rejects the message.
-        local text = rest:gsub("|", "/")
-        if text == "" then
-            Print(L.MSG_EMPTY)
-        elseif #text > MAX_MSG then
-            Print(L.MSG_TOO_LONG:format(#text))
-        else
-            g.message = text
-            Print(L.MSG_SET:format(#text))
-        end
+        local ok, err = SetMessage(g, rest)
+        Print(ok and L.MSG_SET:format(#g.message) or err)
     elseif cmd == "cd" then
         local minutes = tonumber(rest)
         if minutes and minutes >= 1 and minutes <= 60 then
@@ -342,10 +356,29 @@ local function HandleSlash(input)
     elseif cmd == "preview" then
         Print(L.PREVIEW)
         DEFAULT_CHAT_FRAME:AddMessage(GetMessage(g, key))
+    elseif cmd == "" then
+        ns.OpenConfig()
     else
         for _, line in ipairs(L.HELP) do Print(line) end
     end
     Refresh()
+    if ns.RefreshConfig then ns.RefreshConfig() end
+end
+
+-- Shared with Config.lua ----------------------------------------------------
+
+ns.Print = Print
+ns.GuildData = GuildData
+ns.GetMessage = GetMessage
+ns.DefaultMessage = DefaultMessage
+ns.SanitizeMessage = SanitizeMessage
+ns.SetMessage = SetMessage
+ns.Refresh = Refresh
+ns.MAX_MSG = MAX_MSG
+function ns.DB() return db end
+function ns.ResetButton()
+    db.point = nil
+    ApplyPosition()
 end
 
 SLASH_GUILDHERALD1 = "/herald"
@@ -370,6 +403,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         db = GuildHeraldDB
         if db.enabled == nil then db.enabled = true end
         db.guilds = db.guilds or {}
+        ns.SetLanguage(db.language)
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         CreateButton()
         C_Timer.NewTicker(TICK, Refresh)
