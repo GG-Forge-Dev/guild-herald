@@ -49,6 +49,7 @@ Cada guild tiene su propia configuración, así que un personaje en otra guild t
 Viene **desactivado**. Se activa en la pestaña **Susurros** de la ventana de configuración.
 
 - El addon va apuntando a los jugadores cercanos de tu facción **sin guild**: los que ves con placa de nombre, tu objetivo y el que tienes bajo el ratón. Solo lo hace mientras la función está activada, y no en campos de batalla ni arenas.
+- **Para reclutar en otra zona**, haz tú mismo una búsqueda `/who`, por ejemplo `/who 60 Tanaris`. Los jugadores sin guild que salgan en el resultado se añaden a la lista. El addon nunca busca por su cuenta: solo lee lo que el juego ya te ha devuelto.
 - Filtros: nivel mínimo (60 por defecto) y las clases que te interesen.
 - Aparece un segundo botón, "Susurrar a <nombre> (n)". **Cada clic envía un solo susurro**: el addon nunca susurra por su cuenta. Clic derecho salta al siguiente, Ctrl + clic abre los ajustes y Shift + arrastrar lo mueve. También se puede asignar una tecla.
 - El mensaje del susurro es personal y distinto al de General.

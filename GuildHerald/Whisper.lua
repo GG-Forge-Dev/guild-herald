@@ -1,6 +1,7 @@
 -- GuildHerald whisper recruiting - by GG Forge
--- Off by default. Collects nearby players without a guild (nameplates, target,
--- mouseover) and whispers ONE of them per click, with anti-spam limits:
+-- Off by default. Collects players without a guild (nameplates, target,
+-- mouseover, and the results of the /who searches the player types) and
+-- whispers ONE of them per click, with anti-spam limits:
 -- 20 seconds between whispers, 99 per day, and never the same player twice
 -- in 30 days. It never whispers on its own.
 -- The 30-day list is shared with the guild through hidden addon messages, so
@@ -89,20 +90,55 @@ local function Prune(w)
     end
 end
 
+-- Adds a player without a guild to the list if it passes the filters.
+local function Add(w, name, level, class)
+    if not name or name == "" or name == UNKNOWNOBJECT or listed[name] or skipped[name] or Recently(w, name) then return false end
+    if not Passes(w, level, class) then return false end
+    listed[name] = true
+    candidates[#candidates + 1] = { name = name, level = level, class = class, seen = GetServerTime() }
+    return true
+end
+
 local function Consider(unit)
     local w = Settings()
     if not w or not w.enabled or InPvP() then return end
     if not UnitExists(unit) or not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
     if UnitFactionGroup(unit) ~= UnitFactionGroup("player") then return end
     if GetGuildInfo(unit) then return end
-    local name = GetUnitName(unit, true)
-    if not name or name == UNKNOWNOBJECT or listed[name] or skipped[name] or Recently(w, name) then return end
-    local level = UnitLevel(unit)
     local _, class = UnitClass(unit)
-    if not Passes(w, level, class) then return end
-    listed[name] = true
-    candidates[#candidates + 1] = { name = name, level = level, class = class, seen = GetServerTime() }
-    UpdateButton()
+    if Add(w, GetUnitName(unit, true), UnitLevel(unit), class) then UpdateButton() end
+end
+
+-- Results of a /who the player typed. The addon never searches by itself:
+-- it only reads what the game already returned. /who only lists your faction.
+local function ReadWho()
+    local w = Settings()
+    if not w or not w.enabled then return end
+    local realm = "-" .. (GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName():gsub("%s", ""))
+    local me = UnitName("player")
+    local total = C_FriendList and C_FriendList.GetNumWhoResults and C_FriendList.GetNumWhoResults() or GetNumWhoResults()
+    local added = 0
+    for i = 1, total or 0 do
+        local name, guild, level, class
+        if C_FriendList and C_FriendList.GetWhoInfo then
+            local info = C_FriendList.GetWhoInfo(i)
+            if info then name, guild, level, class = info.fullName, info.fullGuildName, info.level, info.filename end
+        else
+            local _
+            name, guild, level, _, _, _, class = GetWhoInfo(i)
+        end
+        if name then
+            -- Same realm: keep the short name, as GetUnitName does.
+            if name:sub(-#realm) == realm then name = name:sub(1, -#realm - 1) end
+            if name ~= me and (guild == nil or guild == "") and Add(w, name, level, class) then
+                added = added + 1
+            end
+        end
+    end
+    if added > 0 then
+        ns.Print(L.WHO_ADDED:format(added))
+        UpdateButton()
+    end
 end
 
 -- A unit's guild arrives a moment after it appears: check after a second,
@@ -372,7 +408,7 @@ end
 
 -- Events ---------------------------------------------------------------------
 
-local SCAN_EVENTS = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
+local SCAN_EVENTS = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "WHO_LIST_UPDATE" }
 
 -- Scanning events are only registered while the feature is on, so it costs
 -- nothing for players who never turn it on.
@@ -393,6 +429,8 @@ events:SetScript("OnEvent", function(_, event, unit)
         ConsiderLater("target")
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         ConsiderLater("mouseover")
+    elseif event == "WHO_LIST_UPDATE" then
+        ReadWho()
     elseif event == "PLAYER_LOGIN" then
         CreateButton()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_GUILD_UPDATE" then
