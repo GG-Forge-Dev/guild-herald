@@ -3,7 +3,6 @@
 local _, ns = ...
 local L = ns.L
 
-local WEBSITE = "https://gg-forge.com"
 local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
 local WIDTH, HEIGHT = 480, 490
 
@@ -284,7 +283,7 @@ local function CreateWindow()
     -- Credit in the bottom right corner. WoW cannot open a browser, so the
     -- link is shown in a box ready to copy.
     ui.credit = CreateFrame("Button", nil, frame)
-    ui.credit:SetSize(190, 22)
+    ui.credit:SetSize(180, 22)
     ui.credit:SetPoint("BOTTOMRIGHT", -12, 10)
     local icon = ui.credit:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(MEDIA .. "Icon")
@@ -297,7 +296,7 @@ local function CreateWindow()
     ui.credit:SetScript("OnLeave", function() ui.credit.text:SetTextColor(1, 0.6, 0.1) end)
 
     ui.link = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    ui.link:SetSize(170, 20)
+    ui.link:SetSize(250, 20)
     ui.link:SetPoint("BOTTOMLEFT", 22, 12)
     ui.link:SetAutoFocus(false)
     ui.link:Hide()
@@ -315,12 +314,12 @@ local function CreateWindow()
     -- Keep the text fixed: it is only there to be copied.
     ui.link:SetScript("OnTextChanged", function(self, userInput)
         if userInput then
-            self:SetText(WEBSITE)
+            self:SetText(L.WEBSITE)
             self:HighlightText()
         end
     end)
     ui.credit:SetScript("OnClick", function()
-        ui.link:SetText(WEBSITE)
+        ui.link:SetText(L.WEBSITE)
         ui.link:Show()
         ui.linkHint:Show()
         ui.link:SetFocus()
