@@ -546,6 +546,7 @@ ns.Print = Print
 ns.GuildData = GuildData
 ns.GetMessage = GetMessage
 ns.SanitizeMessage = SanitizeMessage
+ns.CheckMessage = CheckMessage
 ns.SaveSettings = SaveSettings
 ns.CanEditGuild = CanEditGuild
 ns.MIN_COOLDOWN = MIN_COOLDOWN

@@ -2,4 +2,7 @@
     <Binding name="GUILDHERALD_POST" header="GUILDHERALD" category="ADDONS">
         GuildHerald_Post()
     </Binding>
+    <Binding name="GUILDHERALD_WHISPER" category="ADDONS">
+        GuildHerald_WhisperNext()
+    </Binding>
 </Bindings>

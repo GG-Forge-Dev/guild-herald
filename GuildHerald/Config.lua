@@ -58,6 +58,7 @@ local function ApplyTexts()
     ui.languageLabel:SetText(L.UI_LANGUAGE)
     ui.langButtons.auto:SetText(L.UI_AUTO)
     ui.resetPos:SetText(L.UI_RESET_POS)
+    ui.whisper:SetText(L.UI_WHISPER)
     ui.credit.text:SetText(L.UI_DEVELOPED)
     ui.linkHint:SetText(L.UI_COPY)
     ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(math.floor(ui.cooldown:GetValue() + 0.5)))
@@ -270,6 +271,10 @@ local function CreateWindow()
         ui.langButtons[lang.code] = b
         previous = b
     end
+
+    ui.whisper = MakeButton(110)
+    ui.whisper:SetPoint("LEFT", previous, "RIGHT", 18, 0)
+    ui.whisper:SetScript("OnClick", function() ns.OpenWhisperConfig() end)
 
     -- Zones on cooldown for the guild.
     ui.zonesLabel = Label(frame, "GameFontNormal")

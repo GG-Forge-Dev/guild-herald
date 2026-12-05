@@ -44,6 +44,22 @@ Para que el cooldown compartido funcione, los demás miembros de la guild tambi�
 
 Cada guild tiene su propia configuración, así que un personaje en otra guild tiene la suya.
 
+## Reclutamiento por susurro
+
+Viene **desactivado**. Se activa en la ventana de configuración, botón **Susurros**.
+
+- El addon va apuntando a los jugadores cercanos de tu facción **sin guild**: los que ves con placa de nombre, tu objetivo y el que tienes bajo el ratón. Solo lo hace mientras la función está activada, y no en campos de batalla ni arenas.
+- Filtros: nivel mínimo (60 por defecto) y las clases que te interesen.
+- Aparece un segundo botón, "Susurrar a <nombre> (n)". **Cada clic envía un solo susurro**: el addon nunca susurra por su cuenta. Clic derecho salta al siguiente, Ctrl + clic abre los ajustes y Shift + arrastrar lo mueve. También se puede asignar una tecla.
+- El mensaje del susurro es personal y distinto al de General.
+- Límites anti-spam, que no se pueden cambiar:
+  - 20 segundos entre susurros.
+  - Máximo 99 al día.
+  - Nunca dos veces a la misma persona en 30 días.
+- Los jugadores vistos hace más de 30 minutos salen de la lista.
+
+Los susurros masivos pueden acabar en denuncias y en que el juego silencie la cuenta, así que estos límites protegen a quien usa el addon.
+
 ## Ventana de configuración
 
 Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
