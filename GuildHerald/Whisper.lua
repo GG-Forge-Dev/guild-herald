@@ -17,6 +17,8 @@ local CANDIDATE_TTL = 30 * 60   -- forget players seen more than 30 minutes ago
 local HOUR = 3600               -- shared times travel in hours to keep messages short
 local MAX_SHARED = 5000         -- most names kept from guildmates (memory and SavedVariables)
 local ANSWER_EVERY = 300        -- answer the same member's request at most every 5 minutes
+local MAX_CANDIDATES = 200      -- the list stops growing here (busy cities)
+local CONFIRM_DELAY = 3         -- seconds to wait for "player not found" before sharing a whisper
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
 local candidates = {} -- ordered list of { name, level, class, seen }
@@ -102,7 +104,7 @@ end
 -- Adds a player without a guild to the list if it passes the filters.
 local function Add(w, name, level, class)
     if not name or name == "" or name == UNKNOWNOBJECT or listed[name] or skipped[name] or Recently(w, name) then return false end
-    if not Passes(w, level, class) then return false end
+    if #candidates >= MAX_CANDIDATES or not Passes(w, level, class) then return false end
     listed[name] = true
     candidates[#candidates + 1] = { name = name, level = level, class = class, seen = GetServerTime() }
     return true
@@ -238,8 +240,9 @@ local function Receive(data)
     local now = Hour()
     for name, h in (data or ""):gmatch("([^,:]+):(%d+)") do
         h = tonumber(h)
-        -- Character names (with realm) are short and have no spaces.
-        if #name <= 40 and not name:find("%s") and h <= now + 1 and now - h < REMEMBER / HOUR then
+        -- Character names (with realm) are short. Forever allows a space
+        -- ("Baby North"), so only control characters are refused.
+        if #name <= 40 and not name:find("%c") and h <= now + 1 and now - h < REMEMBER / HOUR then
             local t, old = h * HOUR, w.sent[name]
             if old then
                 if old < t then w.sent[name] = t end
@@ -283,9 +286,38 @@ local function ColoredName(c)
     return short
 end
 
+-- The last whisper, until the server has had time to say the player is gone.
+local pending
+
+local function ConfirmWhisper()
+    if not pending then return end
+    Queue(("W|%s:%d"):format(pending.name, Hour()))
+    pending = nil
+    events:UnregisterEvent("CHAT_MSG_SYSTEM")
+end
+
+-- "No player named X": the whisper did not arrive, so it does not count.
+local function WhisperFailed(message)
+    if not pending or not ERR_CHAT_PLAYER_NOT_FOUND_S
+        or message ~= ERR_CHAT_PLAYER_NOT_FOUND_S:format(pending.name) then return end
+    local w, name = pending.w, pending.name
+    pending = nil
+    events:UnregisterEvent("CHAT_MSG_SYSTEM")
+    if w.sent[name] then
+        w.sent[name] = nil
+        w.sentCount = math.max(0, (w.sentCount or 1) - 1)
+    end
+    w.count = math.max(0, SentToday(w) - 1)
+    lastWhisper = -MIN_INTERVAL -- the next one can go right away
+    ns.Print(L.WHISPER_FAILED:format(Ambiguate(name, "none")))
+    UpdateButton()
+    if ns.RefreshWhisperConfig then ns.RefreshWhisperConfig() end
+end
+
 function GuildHerald_WhisperNext()
     local w, key = Settings()
     if not w or not w.enabled then return end
+    ConfirmWhisper() -- a previous whisper still waiting counts as delivered
     Prune(w)
     local c = candidates[1]
     if not c then UpdateButton() return end
@@ -309,7 +341,12 @@ function GuildHerald_WhisperNext()
     w.sent[c.name] = GetServerTime()
     w.count = SentToday(w) + 1
     lastWhisper = GetTime()
-    Queue(("W|%s:%d"):format(c.name, Hour()))
+    pending = { name = c.name, w = w }
+    events:RegisterEvent("CHAT_MSG_SYSTEM")
+    local sent = pending
+    C_Timer.After(CONFIRM_DELAY, function()
+        if pending == sent then ConfirmWhisper() end
+    end)
     ns.Print(L.WHISPER_SENT:format(ColoredName(c), w.count, DAILY_CAP))
     UpdateButton()
     if ns.RefreshWhisperConfig then ns.RefreshWhisperConfig() end
@@ -463,11 +500,14 @@ events:SetScript("OnEvent", function(_, event, unit)
         ConsiderLater("mouseover")
     elseif event == "WHO_LIST_UPDATE" then
         ReadWho()
+    elseif event == "CHAT_MSG_SYSTEM" then
+        WhisperFailed(unit) -- first argument is the message
     elseif event == "PLAYER_LOGIN" then
         CreateButton()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_GUILD_UPDATE" then
         ns.ApplyWhisper()
     elseif event == "PLAYER_LOGOUT" then
+        ConfirmWhisper()
         -- Up to here we heard every whisper live; next login asks from here.
         local w = Settings()
         if w then

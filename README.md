@@ -55,9 +55,9 @@ Viene **desactivado**. Se activa en la pestaña **Susurros** de la ventana de co
 - El mensaje del susurro es personal y distinto al de General.
 - Límites anti-spam, que no se pueden cambiar:
   - 20 segundos entre susurros.
-  - Máximo 99 al día.
+  - Máximo 99 al día. Si el jugador ya no está conectado, el susurro no cuenta ni se comparte con la guild, y puedes susurrar al siguiente sin esperar.
   - Nunca dos veces a la misma persona en 30 días, **contando a toda la guild**: cada susurro se avisa en secreto al resto de miembros con el addon, y quien se conecta pide lo que se perdió.
-- Los jugadores vistos hace más de 30 minutos salen de la lista.
+- Los jugadores vistos hace más de 30 minutos salen de la lista, y la lista no pasa de 200 jugadores.
 
 Los susurros masivos pueden acabar en denuncias y en que el juego silencie la cuenta, así que estos límites protegen a quien usa el addon.
 

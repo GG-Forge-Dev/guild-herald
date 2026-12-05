@@ -62,6 +62,8 @@ locales.enUS = {
     UI_MINIMAP = "Minimap icon",
     UI_ZONES = "Zones on cooldown:",
     UI_ZONES_NONE = "None right now.",
+    UI_ZONES_MORE = "...and %d more.",
+    WHISPER_FAILED = "%s is not online: the whisper does not count.",
 }
 
 locales.esES = {
@@ -122,6 +124,8 @@ locales.esES = {
     UI_MINIMAP = "Icono del minimapa",
     UI_ZONES = "Zonas en cooldown:",
     UI_ZONES_NONE = "Ninguna ahora mismo.",
+    UI_ZONES_MORE = "...y %d más.",
+    WHISPER_FAILED = "%s no está conectado: el susurro no cuenta.",
 }
 
 locales.ptBR = {
@@ -182,6 +186,8 @@ locales.ptBR = {
     UI_MINIMAP = "Ícone no minimapa",
     UI_ZONES = "Zonas em cooldown:",
     UI_ZONES_NONE = "Nenhuma agora.",
+    UI_ZONES_MORE = "...e mais %d.",
+    WHISPER_FAILED = "%s não está online: o sussurro não conta.",
 }
 
 locales.esMX = locales.esES

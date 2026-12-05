@@ -497,9 +497,11 @@ local function ActiveZones()
     local g = GuildData()
     if not g then return nil end
     Prune(g)
-    local now, list = GetServerTime(), {}
-    for key, e in pairs(g.posts) do
-        list[#list + 1] = ("%s - %s (%s)"):format(ZoneName(key), e.by or "?", FormatAgo(now - e.t))
+    local now, posts, list = GetServerTime(), {}, {}
+    for key, e in pairs(g.posts) do posts[#posts + 1] = { key = key, e = e } end
+    table.sort(posts, function(a, b) return a.e.t > b.e.t end)
+    for i, p in ipairs(posts) do
+        list[i] = ("%s - %s (%s)"):format(ZoneName(p.key), p.e.by or "?", FormatAgo(now - p.e.t))
     end
     return list
 end

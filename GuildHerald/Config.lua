@@ -5,6 +5,7 @@ local L = ns.L
 
 local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
 local WIDTH, HEIGHT = 480, 490
+local MAX_ZONES = 4 -- zones listed in the window; the rest are counted
 
 local frame -- created the first time the window opens
 local ui = {}
@@ -153,7 +154,14 @@ local function Load()
     ui.lock:SetChecked(db.locked)
     ui.minimap:SetChecked(not (db.minimap and db.minimap.hide))
     local zones = ns.ActiveZones()
-    ui.zones:SetText(zones and #zones > 0 and table.concat(zones, "\n") or L.UI_ZONES_NONE)
+    if zones and #zones > 0 then
+        local lines = {}
+        for i = 1, math.min(#zones, MAX_ZONES) do lines[i] = zones[i] end
+        if #zones > MAX_ZONES then lines[#lines + 1] = L.UI_ZONES_MORE:format(#zones - MAX_ZONES) end
+        ui.zones:SetText(table.concat(lines, "\n"))
+    else
+        ui.zones:SetText(L.UI_ZONES_NONE)
+    end
     UpdateLanguageButtons()
     ApplyTexts()
 end
@@ -218,6 +226,7 @@ local function CreateWindow()
 
     ui.edit = CreateFrame("EditBox", nil, scroll)
     ui.edit:SetMultiLine(true)
+    ui.edit:SetMaxBytes(1024)
     ui.edit:SetAutoFocus(false)
     ui.edit:SetFontObject(ChatFontNormal)
     ui.edit:SetWidth(WIDTH - 72)
@@ -345,7 +354,7 @@ local function CreateWindow()
     ui.zones:SetPoint("TOPLEFT", ui.zonesLabel, "BOTTOMLEFT", 0, -6)
     ui.zones:SetWidth(WIDTH - 40)
     ui.zones:SetJustifyH("LEFT")
-    ui.zones:SetMaxLines(4)
+    ui.zones:SetMaxLines(MAX_ZONES + 1)
 
     -- Credit in the bottom right corner. WoW cannot open a browser, so the
     -- link is shown in a box ready to copy.
