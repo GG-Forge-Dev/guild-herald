@@ -15,6 +15,8 @@ local DAILY_CAP = 99
 local REMEMBER = 30 * 86400     -- never whisper the same player again for 30 days
 local CANDIDATE_TTL = 30 * 60   -- forget players seen more than 30 minutes ago
 local HOUR = 3600               -- shared times travel in hours to keep messages short
+local MAX_SHARED = 5000         -- most names kept from guildmates (memory and SavedVariables)
+local ANSWER_EVERY = 300        -- answer the same member's request at most every 5 minutes
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
 local candidates = {} -- ordered list of { name, level, class, seen }
@@ -75,12 +77,19 @@ local function InPvP()
     return inInstance and (kind == "pvp" or kind == "arena")
 end
 
--- Drops old whispers from memory and candidates that no longer qualify.
+-- Forgets whispers older than 30 days. It walks the whole list, so it only
+-- runs at login, at logout and before answering a guildmate.
+local function PruneSent(w)
+    local now, count = GetServerTime(), 0
+    for name, t in pairs(w.sent) do
+        if now - t >= REMEMBER then w.sent[name] = nil else count = count + 1 end
+    end
+    w.sentCount = count
+end
+
+-- Drops candidates that no longer qualify.
 local function Prune(w)
     local now = GetServerTime()
-    for name, t in pairs(w.sent) do
-        if now - t >= REMEMBER then w.sent[name] = nil end
-    end
     for i = #candidates, 1, -1 do
         local c = candidates[i]
         if now - c.seen > CANDIDATE_TTL or not Passes(w, c.level, c.class) or Recently(w, c.name) then
@@ -144,6 +153,12 @@ end
 -- A unit's guild arrives a moment after it appears: check after a second,
 -- and only if the token still points to the same player.
 local function ConsiderLater(unit)
+    -- Cheap checks first: most units are NPCs, guildmates or already listed,
+    -- and those must not create a timer each time.
+    if not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
+    if UnitFactionGroup(unit) ~= UnitFactionGroup("player") then return end
+    local name = GetUnitName(unit, true)
+    if not name or listed[name] or skipped[name] then return end
     local guid = UnitGUID(unit)
     if not guid then return end
     C_Timer.After(1, function()
@@ -195,15 +210,19 @@ end
 
 local lastAnswerHeard = 0
 
-local function Answer(since)
+local answered = {} -- member -> last time we answered them
+
+local function Answer(since, from)
     local w = Settings()
     if not w or not w.enabled then return end
     local asked = GetTime()
+    if answered[from] and asked - answered[from] < ANSWER_EVERY then return end
+    answered[from] = asked
     -- Random wait: the first member to answer stops the others.
     C_Timer.After(1 + math.random() * 3, function()
         if lastAnswerHeard >= asked then return end
         lastAnswerHeard = GetTime()
-        Prune(w)
+        PruneSent(w)
         local entries = {}
         for name, t in pairs(w.sent) do
             local h = Hour(t)
@@ -219,18 +238,24 @@ local function Receive(data)
     local now = Hour()
     for name, h in (data or ""):gmatch("([^,:]+):(%d+)") do
         h = tonumber(h)
-        if h <= now + 1 and now - h < REMEMBER / HOUR then
-            local t = h * HOUR
-            if not w.sent[name] or w.sent[name] < t then w.sent[name] = t end
+        -- Character names (with realm) are short and have no spaces.
+        if #name <= 40 and not name:find("%s") and h <= now + 1 and now - h < REMEMBER / HOUR then
+            local t, old = h * HOUR, w.sent[name]
+            if old then
+                if old < t then w.sent[name] = t end
+            elseif (w.sentCount or 0) < MAX_SHARED then
+                w.sent[name] = t
+                w.sentCount = (w.sentCount or 0) + 1
+            end
         end
     end
     Prune(w) -- also drops from the list anyone a guildmate already whispered
     UpdateButton()
 end
 
-function ns.OnWhisperSync(kind, data)
+function ns.OnWhisperSync(kind, data, from)
     if kind == "WQ" then
-        Answer(tonumber(data) or 0)
+        Answer(tonumber(data) or 0, from)
     else
         if kind == "WS" then lastAnswerHeard = GetTime() end
         Receive(data)
@@ -280,6 +305,7 @@ function GuildHerald_WhisperNext()
 
     table.remove(candidates, 1)
     listed[c.name] = nil
+    if not w.sent[c.name] then w.sentCount = (w.sentCount or 0) + 1 end
     w.sent[c.name] = GetServerTime()
     w.count = SentToday(w) + 1
     lastWhisper = GetTime()
@@ -412,9 +438,15 @@ local SCAN_EVENTS = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_
 
 -- Scanning events are only registered while the feature is on, so it costs
 -- nothing for players who never turn it on.
+local pruned = false
+
 function ns.ApplyWhisper()
     local w = Settings()
     local on = w and w.enabled
+    if w and not pruned then
+        pruned = true
+        PruneSent(w) -- once per session; also counts the list for MAX_SHARED
+    end
     for _, e in ipairs(SCAN_EVENTS) do
         if on then events:RegisterEvent(e) else events:UnregisterEvent(e) end
     end
@@ -438,7 +470,10 @@ events:SetScript("OnEvent", function(_, event, unit)
     elseif event == "PLAYER_LOGOUT" then
         -- Up to here we heard every whisper live; next login asks from here.
         local w = Settings()
-        if w and w.enabled then w.seenH = Hour() end
+        if w then
+            PruneSent(w)
+            if w.enabled then w.seenH = Hour() end
+        end
     else
         UpdateButton()
     end

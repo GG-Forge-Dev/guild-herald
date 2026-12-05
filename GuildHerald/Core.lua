@@ -145,6 +145,11 @@ end
 -- Keeps the earliest post inside one cooldown window, so when two members
 -- post at almost the same moment the lowest timestamp wins.
 local function Record(g, mapID, ts, by, cd)
+    -- A time in the future would block the zone forever, and one older than
+    -- the longest cooldown means nothing: both are ignored.
+    local now = GetServerTime()
+    if ts > now + 60 or now - ts >= MAX_COOLDOWN * 60 then return end
+    by = by and by:sub(1, 48)
     local key = tostring(mapID)
     local e = g.posts[key]
     if not e or ts >= e.t + EntrySeconds(g, e) or ts < e.t then
@@ -480,7 +485,7 @@ local function OnAddonMessage(prefix, text, _, sender)
             if mapID and ts then Record(g, mapID, ts, by, tonumber(cd)) end
         end
     elseif kind == "W" or kind == "WS" or kind == "WQ" then
-        ns.OnWhisperSync(kind, a) -- players already whispered, see Whisper.lua
+        ns.OnWhisperSync(kind, a, from) -- players already whispered, see Whisper.lua
         return
     end
     Refresh()
