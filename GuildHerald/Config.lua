@@ -81,12 +81,10 @@ local function Load()
         ui.edit:SetText(ns.GetMessage(g, key))
         ui.cooldown:SetValue(g.cooldown)
         ui.preview:Enable()
-        for _, w in ipairs({ ui.edit, ui.save, ui.default, ui.cooldown }) do
-            local method = canEdit and w.Enable or w.Disable
-            if method then method(w) end
-        end
-        ui.edit:EnableMouse(canEdit)
-        if not canEdit then ui.edit:ClearFocus() end
+        ui.edit:Enable()
+        ui.save:Enable()
+        ui.default:Enable()
+        if canEdit then ui.cooldown:Enable() else ui.cooldown:Disable() end
     else
         ui.edit:SetText("")
         ui.edit:Disable()
@@ -180,9 +178,9 @@ local function CreateWindow()
 
     ui.save = MakeButton(120)
     ui.save:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -24)
-    -- Saves message and cooldown together and sends them to the guild.
+    -- Saves the personal message; officers also send the guild cooldown.
     local function SaveConfig(text)
-        local ok, err = ns.SaveGuildConfig(text, ui.cooldown:GetValue())
+        local ok, err = ns.SaveSettings(text, ui.cooldown:GetValue())
         if ok then
             ui.edit:ClearFocus()
             Load()

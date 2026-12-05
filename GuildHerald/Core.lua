@@ -13,7 +13,6 @@ local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
 local MIN_COOLDOWN = 5  -- minutes; nobody can go lower, to keep channels clean
 local MAX_COOLDOWN = 60
 local OFFICER_RANK = 1  -- rank index 0 is the guild master, 1 the officers
-local CHUNK = 200       -- bytes of message per hidden addon message
 local TURN_SIZE = 2     -- members who see the button at the same time
 local TURN_SECONDS = 30 -- then the turn passes to the next ones
 
@@ -22,7 +21,6 @@ local dismissed = {} -- maps hidden with right click until the next zone change
 local lastStateHeard = 0
 local presence = {}      -- member name -> zone mapID, from hidden addon messages
 local ranks = {}         -- member name -> guild rank index, from the roster
-local incoming = {}      -- guild settings being received in chunks
 local online = {}        -- member name -> true, from the guild roster
 local rosterDirty = true
 local presenceSent       -- last zone we announced (0 = not available)
@@ -73,8 +71,8 @@ local function EntrySeconds(g, e)
     return math.max(CooldownSeconds(g), e.cd and ClampCooldown(e.cd) * 60 or 0)
 end
 
--- The guild master and officers (rank index 0 and 1) manage the message and
--- the cooldown for the whole guild.
+-- The guild master and officers (rank index 0 and 1) set the cooldown for the
+-- whole guild. The message is personal: every player writes their own.
 local function CanEditGuild()
     if not IsInGuild() then return false end
     if IsGuildLeader and IsGuildLeader() then return true end
@@ -87,9 +85,7 @@ local function DefaultMessage(key)
 end
 
 local function GetMessage(g, key)
-    -- A message saved before guild settings existed only counts for officers.
-    local usable = g.cfgT or CanEditGuild()
-    if usable and g.message and g.message ~= "" then return g.message end
+    if g.message and g.message ~= "" then return g.message end
     return DefaultMessage(key)
 end
 
@@ -404,74 +400,49 @@ local function SendState(g)
     SendAddon(text)
 end
 
--- Guild settings travel as "C|time|cooldown|chunks" followed by the message
--- in "M|time|index|text" pieces, because one addon message holds 255 bytes.
+-- The guild cooldown travels as "C|time|minutes", set by an officer.
 local function BroadcastConfig(g)
-    if not g.cfgT then return end
-    local msg = g.message or ""
-    local chunks, i = {}, 1
-    while i <= #msg do
-        local j = math.min(i + CHUNK - 1, #msg)
-        -- Never cut a UTF-8 character in half.
-        while j < #msg and j > i do
-            local nextByte = msg:byte(j + 1)
-            if nextByte < 0x80 or nextByte >= 0xC0 then break end
-            j = j - 1
-        end
-        chunks[#chunks + 1] = msg:sub(i, j)
-        i = j + 1
-    end
-    SendAddon(("C|%d|%d|%d"):format(g.cfgT, g.cooldown, #chunks))
-    for n, chunk in ipairs(chunks) do
-        SendAddon(("M|%d|%d|%s"):format(g.cfgT, n, chunk))
-    end
+    if g.cfgT then SendAddon(("C|%d|%d"):format(g.cfgT, g.cooldown)) end
 end
 
--- Saves the guild settings and sends them to everyone. Officers only.
--- text nil means the default message.
-local function SaveGuildConfig(text, cooldown)
+-- Saves the personal message (text nil = default message) and, for officers,
+-- the guild cooldown, which is sent to everyone.
+local function SaveSettings(text, cooldown)
     local g = GuildData()
     if not g then return false, L.NO_GUILD end
-    if not CanEditGuild() then return false, L.UI_READONLY end
     if text then
         local clean, err = CheckMessage(text)
         if not clean then return false, err end
         text = clean
     end
     g.message = text
-    g.cooldown = ClampCooldown(cooldown)
-    g.cfgT = GetServerTime()
-    g.cfgBy = PlayerName()
-    BroadcastConfig(g)
+    cooldown = ClampCooldown(cooldown)
+    if CanEditGuild() and cooldown ~= g.cooldown then
+        g.cooldown = cooldown
+        g.cfgT = GetServerTime()
+        g.cfgBy = PlayerName()
+        BroadcastConfig(g)
+    end
     return true
 end
 
-local function ApplyConfig(g, from, ts, cooldown, msg, retried)
+local function ApplyConfig(g, from, ts, cooldown, retried)
     UpdateOnline()
     local rank = ranks[from]
     if rank == nil and not retried then
         -- The roster is not loaded yet: ask for it and check again.
         RequestRoster()
-        C_Timer.After(3, function() ApplyConfig(g, from, ts, cooldown, msg, true) end)
+        C_Timer.After(3, function() ApplyConfig(g, from, ts, cooldown, true) end)
         return
     end
     if rank == nil or rank > OFFICER_RANK then return end
     if g.cfgT and ts <= g.cfgT then return end
-    g.message = msg ~= "" and msg or nil
     g.cooldown = ClampCooldown(cooldown)
     g.cfgT = ts
     g.cfgBy = from
-    Print(L.CONFIG_RECEIVED:format(from))
+    Print(L.CONFIG_RECEIVED:format(from, g.cooldown))
     if ns.RefreshConfig then ns.RefreshConfig() end
     Refresh()
-end
-
-local function ReceiveChunk(g, from, key)
-    local c = incoming[key]
-    if c and c.got >= c.n then
-        incoming[key] = nil
-        ApplyConfig(g, from, c.ts, c.cd, table.concat(c.parts))
-    end
 end
 
 local function OnAddonMessage(prefix, text, _, sender)
@@ -489,20 +460,8 @@ local function OnAddonMessage(prefix, text, _, sender)
         local mapID, ts = tonumber(a), tonumber(b)
         if mapID and ts then Record(g, mapID, ts, from, tonumber(d)) end
     elseif kind == "C" then
-        local ts, cd, n = tonumber(a), tonumber(b), tonumber(c)
-        if ts and cd and n and n <= 4 then
-            local key = from .. ":" .. ts
-            incoming[key] = { ts = ts, cd = cd, n = n, got = 0, parts = {} }
-            ReceiveChunk(g, from, key)
-        end
-    elseif kind == "M" then
-        local key = from .. ":" .. (a or "")
-        local cfg, index = incoming[key], tonumber(b)
-        if cfg and index and not cfg.parts[index] then
-            cfg.parts[index] = c or ""
-            cfg.got = cfg.got + 1
-            ReceiveChunk(g, from, key)
-        end
+        local ts, cd = tonumber(a), tonumber(b)
+        if ts and cd then ApplyConfig(g, from, ts, cd) end
     elseif kind == "Q" then
         local asked = GetTime()
         -- Everyone tells the new member where they are.
@@ -587,7 +546,7 @@ ns.Print = Print
 ns.GuildData = GuildData
 ns.GetMessage = GetMessage
 ns.SanitizeMessage = SanitizeMessage
-ns.SaveGuildConfig = SaveGuildConfig
+ns.SaveSettings = SaveSettings
 ns.CanEditGuild = CanEditGuild
 ns.MIN_COOLDOWN = MIN_COOLDOWN
 ns.MAX_COOLDOWN = MAX_COOLDOWN
