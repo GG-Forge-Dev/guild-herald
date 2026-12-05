@@ -1,0 +1,9 @@
+# GuildHerald 1.0.0
+
+First public release, for World of Warcraft Forever.
+
+- One-click recruiting post to each zone's General channel, with a per-zone cooldown shared by the whole guild (5 to 60 minutes, set by officers).
+- Turns two players at a time when several guildmates are in the same zone.
+- Personal recruiting message, editable in the settings window (`/herald`), in English, Spanish and Portuguese.
+- Whisper recruiting, off by default: players without a guild from nameplates, target, mouseover and your own `/who` searches. One click per whisper, 20 seconds apart, at most 99 a day, never the same player twice in 30 days across the whole guild.
+- Minimap icon compatible with minimap button bags.

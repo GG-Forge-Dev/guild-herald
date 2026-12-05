@@ -1,0 +1,28 @@
+# Builds the addon zip and publishes it on every version tag (v1.2.3).
+# Uploads to CurseForge and Wago only when their project ids are in the .toc
+# and their tokens are saved as repository secrets.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the packager reads previous tags
+
+      - uses: BigWigsMods/packager@v2
+        with:
+          pandoc: "false" # only needed for WoWInterface

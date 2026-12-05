@@ -1,0 +1,10 @@
+package-as: GuildHerald
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - README.md
+  - README.es.md
+  - CHANGELOG.md
