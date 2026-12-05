@@ -318,69 +318,17 @@ local function OnAddonMessage(prefix, text, _, sender)
     Refresh()
 end
 
--- Slash commands -----------------------------------------------------------
+-- Zones on cooldown, for the settings window --------------------------------
 
-local function ShowStatus(g)
+local function ActiveZones()
+    local g = GuildData()
+    if not g then return nil end
     Prune(g)
-    local now, any = GetServerTime(), false
-    Print(L.STATUS_HEAD:format(g.cooldown))
+    local now, list = GetServerTime(), {}
     for key, e in pairs(g.posts) do
-        any = true
-        Print(("  %s - %s (%s)"):format(ZoneName(key), e.by or "?", FormatAgo(now - e.t)))
+        list[#list + 1] = ("%s - %s (%s)"):format(ZoneName(key), e.by or "?", FormatAgo(now - e.t))
     end
-    if not any then Print(L.STATUS_NONE) end
-end
-
-local function HandleSlash(input)
-    local cmd, rest = (input or ""):match("^(%S*)%s*(.-)%s*$")
-    cmd = (cmd or ""):lower()
-    local g, key = GuildData()
-
-    if cmd == "on" then
-        db.enabled = true
-        Print(L.ENABLED)
-    elseif cmd == "off" then
-        db.enabled = false
-        Print(L.DISABLED)
-    elseif cmd == "lock" then
-        db.locked = true
-        Print(L.LOCKED)
-    elseif cmd == "unlock" then
-        db.locked = false
-        Print(L.UNLOCKED)
-    elseif cmd == "reset" then
-        db.point = nil
-        if g then g.posts = {} end
-        wipe(dismissed)
-        ApplyPosition()
-        Print(L.RESET)
-    elseif not g and (cmd == "msg" or cmd == "cd" or cmd == "status" or cmd == "preview") then
-        Print(L.NO_GUILD)
-    elseif cmd == "msg" then
-        local ok, err = SetMessage(g, rest)
-        Print(ok and L.MSG_SET:format(#g.message) or err)
-    elseif cmd == "cd" then
-        local minutes = tonumber(rest)
-        if minutes and minutes >= 1 and minutes <= 60 then
-            g.cooldown = math.floor(minutes)
-            Print(L.CD_SET:format(g.cooldown))
-        else
-            Print(L.CD_BAD)
-        end
-    elseif cmd == "status" then
-        ShowStatus(g)
-    elseif cmd == "preview" then
-        Print(L.PREVIEW)
-        DEFAULT_CHAT_FRAME:AddMessage(GetMessage(g, key))
-    elseif cmd == "minimap" then
-        ns.ToggleMinimapIcon()
-    elseif cmd == "" then
-        ns.OpenConfig()
-    else
-        for _, line in ipairs(L.HELP) do Print(line) end
-    end
-    Refresh()
-    if ns.RefreshConfig then ns.RefreshConfig() end
+    return list
 end
 
 -- Minimap icon -------------------------------------------------------------
@@ -420,11 +368,11 @@ function ns.CreateMinimapIcon()
     icon:Register("GuildHerald", launcher, db.minimap)
 end
 
-function ns.ToggleMinimapIcon()
+function ns.SetMinimapIcon(show)
     local _, icon = MinimapIconLib()
-    if not icon then return end
-    db.minimap.hide = not db.minimap.hide
-    if db.minimap.hide then icon:Hide("GuildHerald") else icon:Show("GuildHerald") end
+    if not icon or not db.minimap then return end
+    db.minimap.hide = not show
+    if show then icon:Show("GuildHerald") else icon:Hide("GuildHerald") end
 end
 
 -- Shared with Config.lua ----------------------------------------------------
@@ -443,9 +391,11 @@ function ns.ResetButton()
     ApplyPosition()
 end
 
+ns.ActiveZones = ActiveZones
+
+-- One command: everything else lives in the settings window.
 SLASH_GUILDHERALD1 = "/herald"
-SLASH_GUILDHERALD2 = "/gherald"
-SlashCmdList.GUILDHERALD = HandleSlash
+SlashCmdList.GUILDHERALD = function() ns.OpenConfig() end
 
 -- Events -------------------------------------------------------------------
 

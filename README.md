@@ -29,34 +29,24 @@ Para que el cooldown compartido funcione, los demás miembros de la guild tambi�
 
 ## Ventana de configuración
 
-Escribe `/herald` (sin nada más) o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
+Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
 
 - Ver y editar el mensaje de reclutamiento de tu guild, con contador de caracteres (máximo 255).
 - Guardar, ver una vista previa en tu chat o volver al mensaje por defecto.
 - Activar o desactivar el addon y bloquear el botón.
 - Cambiar el cooldown por zona (1 a 60 minutos).
 - Elegir idioma: automático (el del cliente), español, inglés o portugués.
+- Mostrar u ocultar el icono del minimapa.
 - Devolver el botón a su posición inicial.
+- Ver qué zonas están en cooldown, quién publicó y hace cuánto.
 
 El fondo lleva el logo de GG Forge y en la esquina inferior derecha aparece "Desarrollado por GG Forge". Al pulsarlo se muestra el enlace a https://gg-forge.com seleccionado para copiarlo con Ctrl+C: WoW no deja que un addon abra el navegador.
 
-## Comandos
+## Comando
 
-| Comando | Qué hace |
-|---|---|
-| `/herald` | Abre o cierra la ventana de configuración. |
-| `/herald msg <texto>` | Cambia el mensaje de reclutamiento de tu guild (máximo 255 caracteres). |
-| `/herald cd <minutos>` | Cooldown por zona, de 1 a 60 (5 por defecto). |
-| `/herald on` / `off` | Activa o desactiva el addon. |
-| `/herald status` | Zonas en cooldown, quién publicó y hace cuánto. |
-| `/herald preview` | Muestra el mensaje solo a ti. |
-| `/herald lock` / `unlock` | Bloquea el botón. Desbloqueado, se mueve con Shift + arrastrar. |
-| `/herald reset` | Reinicia la posición del botón y el historial. |
-| `/herald minimap` | Muestra u oculta el icono del minimapa. |
+Solo hay uno: `/herald` abre o cierra la ventana de configuración. Todo lo demás se hace desde la ventana.
 
-`/gherald` funciona igual que `/herald`.
-
-El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
+El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla para publicar en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
 
 El mensaje y el cooldown se guardan por guild, así que un personaje en otra guild tiene los suyos. Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para el core de raid con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
 
@@ -83,16 +73,16 @@ Para ver lo que ocupa en tu juego:
 Con una persona:
 
 1. Entra en una zona abierta (no capital ni instancia). Tras unos 2 segundos debe aparecer "Reclutar en <zona>".
-2. `/herald preview` para ver el mensaje.
+2. En la ventana (`/herald`), pulsa Vista previa para ver el mensaje.
 3. Pulsa el botón: el mensaje sale en General y el botón desaparece.
-4. `/herald status` muestra la zona con tu nombre.
+4. Abre la ventana: en "Zonas en cooldown" aparece la zona con tu nombre.
 5. Cambia de zona: el botón vuelve a salir para la nueva zona. Vuelve a la primera: no sale hasta que pasen 5 minutos.
 6. Entra en una BG o mazmorra: el botón no sale.
 
 Con dos personas de la guild (A y B), las dos con el addon:
 
 1. A y B en zonas distintas. A publica en su zona.
-2. B entra en la zona de A: el botón **no** debe salir. `/herald status` en B muestra la zona con el nombre de A.
+2. B entra en la zona de A: el botón **no** debe salir. En la ventana de B, "Zonas en cooldown" muestra la zona con el nombre de A.
 3. Pasados 5 minutos, el botón vuelve a salir para B.
 4. B hace `/reload` o reconecta dentro de los 5 minutos: a los ~5 segundos pide el estado a la guild y sigue sin mostrar el botón en la zona de A.
 5. A y B en la misma zona libre: cuando uno publica, al otro se le oculta el botón en un momento.

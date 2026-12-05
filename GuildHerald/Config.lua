@@ -5,7 +5,7 @@ local L = ns.L
 
 local WEBSITE = "https://gg-forge.com"
 local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
-local WIDTH, HEIGHT = 480, 420
+local WIDTH, HEIGHT = 480, 470
 
 local frame -- created the first time the window opens
 local ui = {}
@@ -53,6 +53,8 @@ local function ApplyTexts()
     ui.default:SetText(L.UI_DEFAULT)
     SetCheckLabel(ui.enabled, L.UI_ENABLED)
     SetCheckLabel(ui.lock, L.UI_LOCK)
+    SetCheckLabel(ui.minimap, L.UI_MINIMAP)
+    ui.zonesLabel:SetText(L.UI_ZONES)
     ui.languageLabel:SetText(L.UI_LANGUAGE)
     ui.langButtons.auto:SetText(L.UI_AUTO)
     ui.resetPos:SetText(L.UI_RESET_POS)
@@ -91,6 +93,9 @@ local function Load()
     end
     ui.enabled:SetChecked(db.enabled)
     ui.lock:SetChecked(db.locked)
+    ui.minimap:SetChecked(not (db.minimap and db.minimap.hide))
+    local zones = ns.ActiveZones()
+    ui.zones:SetText(zones and #zones > 0 and table.concat(zones, "\n") or L.UI_ZONES_NONE)
     UpdateLanguageButtons()
     ApplyTexts()
 end
@@ -207,9 +212,15 @@ local function CreateWindow()
     end)
 
     ui.lock = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-    ui.lock:SetPoint("LEFT", ui.enabled, "RIGHT", 150, 0)
+    ui.lock:SetPoint("LEFT", ui.enabled, "RIGHT", 110, 0)
     ui.lock:SetScript("OnClick", function(self)
         ns.DB().locked = self:GetChecked() and true or false
+    end)
+
+    ui.minimap = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.minimap:SetPoint("LEFT", ui.lock, "RIGHT", 120, 0)
+    ui.minimap:SetScript("OnClick", function(self)
+        ns.SetMinimapIcon(self:GetChecked() and true or false)
     end)
 
     ui.cooldownLabel = Label(frame, "GameFontNormal")
@@ -261,6 +272,15 @@ local function CreateWindow()
         ui.langButtons[lang.code] = b
         previous = b
     end
+
+    -- Zones on cooldown for the guild.
+    ui.zonesLabel = Label(frame, "GameFontNormal")
+    ui.zonesLabel:SetPoint("TOPLEFT", ui.languageLabel, "BOTTOMLEFT", 0, -22)
+    ui.zones = Label(frame, "GameFontHighlightSmall")
+    ui.zones:SetPoint("TOPLEFT", ui.zonesLabel, "BOTTOMLEFT", 0, -6)
+    ui.zones:SetWidth(WIDTH - 40)
+    ui.zones:SetJustifyH("LEFT")
+    ui.zones:SetMaxLines(4)
 
     -- Credit in the bottom right corner. WoW cannot open a browser, so the
     -- link is shown in a box ready to copy.
