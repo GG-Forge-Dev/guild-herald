@@ -23,7 +23,7 @@ When several guildmates with the addon are in the same zone, the button does not
 
 ### Message and cooldown
 
-- **The message is personal:** every player writes their own in the settings window. If you have not written one, a generic raid-core recruiting message with your guild's name is used.
+- **The message is personal:** every player writes their own in the settings window. If you have not written one, a generic PvE and PvP recruiting message with your guild's name is used.
 - **The cooldown is for the whole guild** and only the guild master and officers can change it, from 5 to 60 minutes. Nobody can go below 5 minutes, so channels never fill up with your guild's messages.
 
 ## Whisper recruiting

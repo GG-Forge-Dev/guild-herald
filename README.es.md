@@ -41,7 +41,7 @@ Para que el cooldown compartido funcione, los demás miembros de la guild tambi�
 
 ## Mensaje y cooldown
 
-- **El mensaje es personal:** cada jugador escribe el suyo en la ventana y se guarda solo en su ordenador. Si no ha escrito ninguno, se usa uno genérico que recluta para el core de raid con el nombre de la guild.
+- **El mensaje es personal:** cada jugador escribe el suyo en la ventana y se guarda solo en su ordenador. Si no ha escrito ninguno, se usa uno genérico que recluta para PvE y PvP con el nombre de la guild.
 - **El cooldown es de la guild:** solo el GM y los oficiales (los dos rangos más altos) pueden cambiarlo. Al guardarlo, llega a toda la guild por el canal oculto de addons, y quien se conecta más tarde lo recibe al entrar. Al resto, la barra le sale bloqueada.
 - El addon comprueba con la lista de la guild que quien envía el cooldown tiene rango de oficial, así que nadie más puede cambiarlo.
 - El cooldown mínimo es de 5 minutos y no se puede bajar, para no llenar los canales. Además, cada publicación lleva oculto el cooldown de quien la hizo, y el resto lo respeta aunque tenga otro valor.
@@ -86,7 +86,7 @@ Solo hay uno: `/herald` abre o cierra la ventana de configuración. Todo lo dem�
 
 El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla para publicar en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
 
-Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para el core de raid con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
+Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para PvE y PvP con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
 
 ## Icono del minimapa
 
