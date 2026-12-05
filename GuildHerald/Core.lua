@@ -340,7 +340,6 @@ function GuildHerald_Post()
     local ts = GetServerTime()
     Record(g, mapID, ts, PlayerName(), g.cooldown)
     SendAddon(("P|%s|%d|%s|%d"):format(mapID, ts, PROTOCOL, g.cooldown))
-    Print(L.POSTED:format(name))
     Refresh()
 end
 

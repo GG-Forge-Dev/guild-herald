@@ -4,7 +4,6 @@ local locales = {}
 
 locales.enUS = {
     BUTTON = "Recruit in %s",
-    POSTED = "Recruiting message posted in %s.",
     NO_GENERAL = "No General channel in this zone; nothing was posted.",
     LOCKDOWN = "Chat is locked right now; try again in a moment.",
     ON_COOLDOWN = "%s was covered by %s %s ago.",
@@ -68,7 +67,6 @@ locales.enUS = {
 
 locales.esES = {
     BUTTON = "Reclutar en %s",
-    POSTED = "Mensaje de reclutamiento publicado en %s.",
     NO_GENERAL = "No hay canal General en esta zona; no se ha publicado nada.",
     LOCKDOWN = "El chat está bloqueado ahora mismo; prueba en un momento.",
     ON_COOLDOWN = "%s ya lo cubrió %s hace %s.",
@@ -130,7 +128,6 @@ locales.esES = {
 
 locales.ptBR = {
     BUTTON = "Recrutar em %s",
-    POSTED = "Mensagem de recrutamento publicada em %s.",
     NO_GENERAL = "Não há canal Geral nesta zona; nada foi publicado.",
     LOCKDOWN = "O chat está bloqueado agora; tente de novo em um instante.",
     ON_COOLDOWN = "%s já foi coberta por %s há %s.",
