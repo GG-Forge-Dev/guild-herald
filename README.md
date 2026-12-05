@@ -1,6 +1,6 @@
 # GuildHerald
 
-Addon de World of Warcraft Forever para reclutar en el canal General de cada zona con **un clic**, sin que la guild repita el mensaje: el cooldown por zona (5 minutos por defecto) es compartido entre todos los miembros que llevan el addon.
+Addon de World of Warcraft Forever para reclutar en el canal General de cada zona con **un clic**, sin que la guild repita el mensaje: el cooldown por zona (5 minutos como mínimo) es compartido entre todos los miembros que llevan el addon.
 
 Hecho por **GG Forge**. Gratis y de código abierto (licencia MIT).
 
@@ -35,6 +35,18 @@ Después **cierra el juego del todo y vuelve a abrirlo**: un addon nuevo no se c
 
 Para que el cooldown compartido funcione, los demás miembros de la guild también tienen que instalarlo.
 
+## Mensaje y cooldown de la guild
+
+El mensaje de reclutamiento y el cooldown son **de la guild, no de cada jugador**:
+
+- Solo el GM y los oficiales (los dos rangos más altos de la guild) pueden cambiarlos. Al pulsar Guardar, se envían a toda la guild por el canal oculto de addons.
+- El resto ve el mensaje y el cooldown en la ventana, pero bloqueados.
+- Quien se conecta más tarde recibe la configuración al entrar.
+- El addon comprueba con la lista de la guild que quien envía la configuración tiene rango de oficial, así que nadie más puede cambiarla.
+- El cooldown mínimo es de 5 minutos y no se puede bajar, para no llenar los canales. Además, cada publicación lleva oculto el cooldown de quien la hizo, y el resto lo respeta aunque tenga otro valor.
+
+Cada guild tiene su propia configuración, así que un personaje en otra guild tiene la suya.
+
 ## Ventana de configuración
 
 Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
@@ -42,7 +54,7 @@ Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el
 - Ver y editar el mensaje de reclutamiento de tu guild, con contador de caracteres (máximo 255).
 - Guardar, ver una vista previa en tu chat o volver al mensaje por defecto.
 - Activar o desactivar el addon y bloquear el botón.
-- Cambiar el cooldown por zona (1 a 60 minutos).
+- Cambiar el cooldown por zona (5 a 60 minutos).
 - Elegir idioma: automático (el del cliente), español, inglés o portugués.
 - Mostrar u ocultar el icono del minimapa.
 - Devolver el botón a su posición inicial.
@@ -56,7 +68,7 @@ Solo hay uno: `/herald` abre o cierra la ventana de configuración. Todo lo dem�
 
 El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla para publicar en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
 
-El mensaje y el cooldown se guardan por guild, así que un personaje en otra guild tiene los suyos. Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para el core de raid con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
+Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para el core de raid con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
 
 ## Icono del minimapa
 
@@ -106,9 +118,10 @@ Turnos (hacen falta 3 o más personas de la guild en la misma zona libre):
 Prefijo de addon `GHERALD`, canal `GUILD`:
 
 - `Z|mapID` - en qué zona está el jugador (0 si está en una instancia o tiene el addon desactivado). Se envía al cambiar de zona y cuando alguien se conecta.
-- `P|mapID|timestamp|versión` - alguien publicó en esa zona.
+- `P|mapID|timestamp|versión|cooldown` - alguien publicó en esa zona.
+- `C|fecha|cooldown|partes` y `M|fecha|n|texto` - configuración de la guild enviada por un oficial; el mensaje va en trozos porque cada aviso admite 255 bytes.
 - `Q` - un miembro recién conectado pide el estado. Todos responden con su `Z`.
-- `S|mapID:timestamp:nombre,...` - respuesta con las zonas en cooldown. Responde un solo miembro: cada uno espera de 1 a 4 segundos al azar y no responde si ya lo hizo otro.
+- `S|mapID:timestamp:nombre:cooldown,...` - respuesta con las zonas en cooldown, seguida de la configuración de la guild. Responde un solo miembro: cada uno espera de 1 a 4 segundos al azar y no responde si ya lo hizo otro.
 
 Las zonas se identifican por el `mapID` del mapa de zona, así que funciona aunque los miembros jueguen con el cliente en idiomas distintos. Si dos miembros publican casi a la vez, queda el aviso con el timestamp más bajo. Con los turnos, eso solo puede pasar entre los 2 que tienen el turno en ese momento.
 

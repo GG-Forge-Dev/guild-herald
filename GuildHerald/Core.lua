@@ -10,6 +10,10 @@ local PREFIX = "GHERALD"
 local PROTOCOL = "1"
 local MAX_MSG = 255
 local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
+local MIN_COOLDOWN = 5  -- minutes; nobody can go lower, to keep channels clean
+local MAX_COOLDOWN = 60
+local OFFICER_RANK = 1  -- rank index 0 is the guild master, 1 the officers
+local CHUNK = 200       -- bytes of message per hidden addon message
 local TURN_SIZE = 2     -- members who see the button at the same time
 local TURN_SECONDS = 30 -- then the turn passes to the next ones
 
@@ -17,6 +21,8 @@ local db            -- GuildHeraldDB (account wide)
 local dismissed = {} -- maps hidden with right click until the next zone change
 local lastStateHeard = 0
 local presence = {}      -- member name -> zone mapID, from hidden addon messages
+local ranks = {}         -- member name -> guild rank index, from the roster
+local incoming = {}      -- guild settings being received in chunks
 local online = {}        -- member name -> true, from the guild roster
 local rosterDirty = true
 local presenceSent       -- last zone we announced (0 = not available)
@@ -42,18 +48,38 @@ local function GuildKey()
     return name
 end
 
+local function ClampCooldown(minutes)
+    minutes = math.floor(tonumber(minutes) or MIN_COOLDOWN)
+    return math.min(MAX_COOLDOWN, math.max(MIN_COOLDOWN, minutes))
+end
+
 local function GuildData()
     local key = GuildKey()
     if not key then return nil end
-    db.guilds[key] = db.guilds[key] or { posts = {}, cooldown = 5 }
+    db.guilds[key] = db.guilds[key] or { posts = {} }
     local g = db.guilds[key]
     g.posts = g.posts or {}
-    g.cooldown = g.cooldown or 5
+    g.cooldown = ClampCooldown(g.cooldown)
     return g, key
 end
 
 local function CooldownSeconds(g)
-    return (g.cooldown or 5) * 60
+    return ClampCooldown(g.cooldown) * 60
+end
+
+-- A post is respected for the longer of our cooldown and the poster's one,
+-- so lowering it on your side never lets you skip someone else's post.
+local function EntrySeconds(g, e)
+    return math.max(CooldownSeconds(g), e.cd and ClampCooldown(e.cd) * 60 or 0)
+end
+
+-- The guild master and officers (rank index 0 and 1) manage the message and
+-- the cooldown for the whole guild.
+local function CanEditGuild()
+    if not IsInGuild() then return false end
+    if IsGuildLeader and IsGuildLeader() then return true end
+    local _, _, rank = GetGuildInfo("player")
+    return rank ~= nil and rank <= OFFICER_RANK
 end
 
 local function DefaultMessage(key)
@@ -61,7 +87,9 @@ local function DefaultMessage(key)
 end
 
 local function GetMessage(g, key)
-    if g.message and g.message ~= "" then return g.message end
+    -- A message saved before guild settings existed only counts for officers.
+    local usable = g.cfgT or CanEditGuild()
+    if usable and g.message and g.message ~= "" then return g.message end
     return DefaultMessage(key)
 end
 
@@ -71,13 +99,12 @@ local function SanitizeMessage(text)
     return strtrim(text)
 end
 
--- Returns true, or false and the error text.
-local function SetMessage(g, text)
+-- Validates a message; returns the clean text, or nil and the error text.
+local function CheckMessage(text)
     text = SanitizeMessage(text)
-    if text == "" then return false, L.MSG_EMPTY end
-    if #text > MAX_MSG then return false, L.MSG_TOO_LONG:format(#text) end
-    g.message = text
-    return true
+    if text == "" then return nil, L.MSG_EMPTY end
+    if #text > MAX_MSG then return nil, L.MSG_TOO_LONG:format(#text) end
+    return text
 end
 
 local function FormatAgo(seconds)
@@ -121,24 +148,23 @@ end
 
 -- Keeps the earliest post inside one cooldown window, so when two members
 -- post at almost the same moment the lowest timestamp wins.
-local function Record(g, mapID, ts, by)
+local function Record(g, mapID, ts, by, cd)
     local key = tostring(mapID)
     local e = g.posts[key]
-    local cd = CooldownSeconds(g)
-    if not e or ts >= e.t + cd or ts < e.t then
-        g.posts[key] = { t = ts, by = by }
+    if not e or ts >= e.t + EntrySeconds(g, e) or ts < e.t then
+        g.posts[key] = { t = ts, by = by, cd = cd and ClampCooldown(cd) or nil }
     end
 end
 
 local function IsFree(g, mapID)
     local e = g.posts[tostring(mapID)]
-    return not e or (GetServerTime() - e.t) >= CooldownSeconds(g)
+    return not e or (GetServerTime() - e.t) >= EntrySeconds(g, e)
 end
 
 local function Prune(g)
-    local now, cd = GetServerTime(), CooldownSeconds(g)
+    local now = GetServerTime()
     for key, e in pairs(g.posts) do
-        if now - e.t >= cd then g.posts[key] = nil end
+        if now - e.t >= EntrySeconds(g, e) then g.posts[key] = nil end
     end
 end
 
@@ -165,9 +191,14 @@ local function UpdateOnline()
     if not rosterDirty then return end
     rosterDirty = false
     wipe(online)
+    wipe(ranks)
     for i = 1, GetNumGuildMembers() do
-        local name, _, _, _, _, _, _, _, isOnline = GetGuildRosterInfo(i)
-        if name and isOnline then online[ShortName(name)] = true end
+        local name, _, rankIndex, _, _, _, _, _, isOnline = GetGuildRosterInfo(i)
+        if name then
+            local short = ShortName(name)
+            ranks[short] = rankIndex
+            if isOnline then online[short] = true end
+        end
     end
 end
 
@@ -256,7 +287,7 @@ function Refresh()
         if wait then ScheduleRefresh(wait + 0.5) end
     elseif eligible and not free then
         local e = g.posts[tostring(mapID)]
-        ScheduleRefresh(math.max(1, e.t + CooldownSeconds(g) - GetServerTime() + 1))
+        ScheduleRefresh(math.max(1, e.t + EntrySeconds(g, e) - GetServerTime() + 1))
     end
     -- Zone changes, entering an instance or turning the addon off are
     -- announced a moment later, once the zone has settled.
@@ -306,8 +337,8 @@ function GuildHerald_Post()
     send(GetMessage(g, key), "CHANNEL", nil, channel)
 
     local ts = GetServerTime()
-    Record(g, mapID, ts, PlayerName())
-    SendAddon(("P|%s|%d|%s"):format(mapID, ts, PROTOCOL))
+    Record(g, mapID, ts, PlayerName(), g.cooldown)
+    SendAddon(("P|%s|%d|%s|%d"):format(mapID, ts, PROTOCOL, g.cooldown))
     Print(L.POSTED:format(name))
     Refresh()
 end
@@ -364,12 +395,83 @@ local function SendState(g)
     local parts = {}
     local text = "S|"
     for key, e in pairs(g.posts) do
-        local entry = ("%s:%d:%s"):format(key, e.t, e.by or "?")
+        local entry = ("%s:%d:%s:%d"):format(key, e.t, e.by or "?", e.cd or g.cooldown)
         if #text + #entry + 1 > 250 then break end
         parts[#parts + 1] = entry
         text = "S|" .. table.concat(parts, ",")
     end
-    if #parts > 0 then SendAddon(text) end
+    -- Sent even when empty, so the other members know the request was answered.
+    SendAddon(text)
+end
+
+-- Guild settings travel as "C|time|cooldown|chunks" followed by the message
+-- in "M|time|index|text" pieces, because one addon message holds 255 bytes.
+local function BroadcastConfig(g)
+    if not g.cfgT then return end
+    local msg = g.message or ""
+    local chunks, i = {}, 1
+    while i <= #msg do
+        local j = math.min(i + CHUNK - 1, #msg)
+        -- Never cut a UTF-8 character in half.
+        while j < #msg and j > i do
+            local nextByte = msg:byte(j + 1)
+            if nextByte < 0x80 or nextByte >= 0xC0 then break end
+            j = j - 1
+        end
+        chunks[#chunks + 1] = msg:sub(i, j)
+        i = j + 1
+    end
+    SendAddon(("C|%d|%d|%d"):format(g.cfgT, g.cooldown, #chunks))
+    for n, chunk in ipairs(chunks) do
+        SendAddon(("M|%d|%d|%s"):format(g.cfgT, n, chunk))
+    end
+end
+
+-- Saves the guild settings and sends them to everyone. Officers only.
+-- text nil means the default message.
+local function SaveGuildConfig(text, cooldown)
+    local g = GuildData()
+    if not g then return false, L.NO_GUILD end
+    if not CanEditGuild() then return false, L.UI_READONLY end
+    if text then
+        local clean, err = CheckMessage(text)
+        if not clean then return false, err end
+        text = clean
+    end
+    g.message = text
+    g.cooldown = ClampCooldown(cooldown)
+    g.cfgT = GetServerTime()
+    g.cfgBy = PlayerName()
+    BroadcastConfig(g)
+    return true
+end
+
+local function ApplyConfig(g, from, ts, cooldown, msg, retried)
+    UpdateOnline()
+    local rank = ranks[from]
+    if rank == nil and not retried then
+        -- The roster is not loaded yet: ask for it and check again.
+        RequestRoster()
+        C_Timer.After(3, function() ApplyConfig(g, from, ts, cooldown, msg, true) end)
+        return
+    end
+    if rank == nil or rank > OFFICER_RANK then return end
+    if g.cfgT and ts <= g.cfgT then return end
+    g.message = msg ~= "" and msg or nil
+    g.cooldown = ClampCooldown(cooldown)
+    g.cfgT = ts
+    g.cfgBy = from
+    Print(L.CONFIG_RECEIVED:format(from))
+    if ns.RefreshConfig then ns.RefreshConfig() end
+    Refresh()
+end
+
+local function ReceiveChunk(g, from, key)
+    local c = incoming[key]
+    if c and c.got >= c.n then
+        incoming[key] = nil
+        ApplyConfig(g, from, c.ts, c.cd, table.concat(c.parts))
+    end
 end
 
 local function OnAddonMessage(prefix, text, _, sender)
@@ -379,13 +481,28 @@ local function OnAddonMessage(prefix, text, _, sender)
     local g = GuildData()
     if not g then return end
 
-    local kind, a, b = strsplit("|", text)
+    local kind, a, b, c, d = strsplit("|", text, 5)
     if kind == "Z" then
         local zone = tonumber(a)
         presence[from] = zone and zone > 0 and zone or nil
     elseif kind == "P" then
         local mapID, ts = tonumber(a), tonumber(b)
-        if mapID and ts then Record(g, mapID, ts, from) end
+        if mapID and ts then Record(g, mapID, ts, from, tonumber(d)) end
+    elseif kind == "C" then
+        local ts, cd, n = tonumber(a), tonumber(b), tonumber(c)
+        if ts and cd and n and n <= 4 then
+            local key = from .. ":" .. ts
+            incoming[key] = { ts = ts, cd = cd, n = n, got = 0, parts = {} }
+            ReceiveChunk(g, from, key)
+        end
+    elseif kind == "M" then
+        local key = from .. ":" .. (a or "")
+        local cfg, index = incoming[key], tonumber(b)
+        if cfg and index and not cfg.parts[index] then
+            cfg.parts[index] = c or ""
+            cfg.got = cfg.got + 1
+            ReceiveChunk(g, from, key)
+        end
     elseif kind == "Q" then
         local asked = GetTime()
         -- Everyone tells the new member where they are.
@@ -394,13 +511,14 @@ local function OnAddonMessage(prefix, text, _, sender)
             -- Someone else already answered this request.
             if lastStateHeard >= asked then return end
             SendState(g)
+            BroadcastConfig(g)
         end)
     elseif kind == "S" then
         lastStateHeard = GetTime()
         for entry in (a or ""):gmatch("[^,]+") do
-            local mapID, ts, by = strsplit(":", entry)
+            local mapID, ts, by, cd = strsplit(":", entry)
             mapID, ts = tonumber(mapID), tonumber(ts)
-            if mapID and ts then Record(g, mapID, ts, by) end
+            if mapID and ts then Record(g, mapID, ts, by, tonumber(cd)) end
         end
     end
     Refresh()
@@ -468,9 +586,11 @@ end
 ns.Print = Print
 ns.GuildData = GuildData
 ns.GetMessage = GetMessage
-ns.DefaultMessage = DefaultMessage
 ns.SanitizeMessage = SanitizeMessage
-ns.SetMessage = SetMessage
+ns.SaveGuildConfig = SaveGuildConfig
+ns.CanEditGuild = CanEditGuild
+ns.MIN_COOLDOWN = MIN_COOLDOWN
+ns.MAX_COOLDOWN = MAX_COOLDOWN
 ns.Refresh = Refresh
 ns.MAX_MSG = MAX_MSG
 function ns.DB() return db end
