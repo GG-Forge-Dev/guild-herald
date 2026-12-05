@@ -9,9 +9,8 @@ local L = ns.L
 local PREFIX = "GHERALD"
 local PROTOCOL = "1"
 local MAX_MSG = 255
-local TICK = 15
+local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
 
-local EOT_MESSAGE = "<END OF TIME> recluta para RAID. Buscamos: Brujo, Mago, Sacerdote DPS y Healer, Druida Healer. ¡Susurra ya!"
 
 local db            -- GuildHeraldDB (account wide)
 local dismissed = {} -- maps hidden with right click until the next zone change
@@ -53,7 +52,6 @@ local function CooldownSeconds(g)
 end
 
 local function DefaultMessage(key)
-    if key == "END OF TIME" then return EOT_MESSAGE end
     return L.GENERIC_MESSAGE:format(key)
 end
 
@@ -158,21 +156,39 @@ local function ApplyPosition()
     if p then
         button:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else
-        button:SetPoint("RIGHT", UIParent, "RIGHT", -40, 120)
+        button:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
     end
 end
 
-local function Refresh()
+-- No periodic ticker: when the zone is on cooldown, one timer wakes the
+-- addon up right when it expires. The token drops timers that are stale.
+local Refresh
+local refreshToken = 0
+
+local function ScheduleRefresh(seconds)
+    refreshToken = refreshToken + 1
+    local token = refreshToken
+    C_Timer.After(seconds, function()
+        if token == refreshToken then Refresh() end
+    end)
+end
+
+function Refresh()
     if not button then return end
     local g = db and db.enabled and GuildData() or nil
     local mapID, name = CurrentZone()
-    local show = g
+    local eligible = g
         and mapID
         and not InCombatLockdown()
         and not IsInInstance()
         and not dismissed[mapID]
-        and IsFree(g, mapID)
-        and GeneralChannel() ~= nil
+    local show = eligible and IsFree(g, mapID) and GeneralChannel() ~= nil
+    if eligible and not show then
+        local e = g.posts[tostring(mapID)]
+        if e then
+            ScheduleRefresh(math.max(1, e.t + CooldownSeconds(g) - GetServerTime() + 1))
+        end
+    end
     if show then
         button.mapID = mapID
         button:SetText(L.BUTTON:format(name))
@@ -356,6 +372,8 @@ local function HandleSlash(input)
     elseif cmd == "preview" then
         Print(L.PREVIEW)
         DEFAULT_CHAT_FRAME:AddMessage(GetMessage(g, key))
+    elseif cmd == "minimap" then
+        ns.ToggleMinimapIcon()
     elseif cmd == "" then
         ns.OpenConfig()
     else
@@ -363,6 +381,50 @@ local function HandleSlash(input)
     end
     Refresh()
     if ns.RefreshConfig then ns.RefreshConfig() end
+end
+
+-- Minimap icon -------------------------------------------------------------
+-- LibDBIcon is shared by many addons (and collected by MinimapButtonButton),
+-- so LibStub loads one copy for all of them.
+
+local function MinimapIconLib()
+    local stub = _G.LibStub
+    if not stub then return nil, nil end
+    return stub:GetLibrary("LibDataBroker-1.1", true), stub:GetLibrary("LibDBIcon-1.0", true)
+end
+
+function ns.CreateMinimapIcon()
+    local ldb, icon = MinimapIconLib()
+    if not ldb or not icon then return end
+    db.minimap = db.minimap or {}
+    local launcher = ldb:NewDataObject("GuildHerald", {
+        type = "launcher",
+        text = "GuildHerald",
+        icon = MEDIA .. "Icon",
+        OnClick = function(_, mouse)
+            if mouse == "RightButton" then
+                db.enabled = not db.enabled
+                Print(db.enabled and L.ENABLED or L.DISABLED)
+                Refresh()
+                if ns.RefreshConfig then ns.RefreshConfig() end
+            else
+                ns.OpenConfig()
+            end
+        end,
+        OnTooltipShow = function(tip)
+            tip:AddLine("GuildHerald")
+            tip:AddLine(db.enabled and L.ENABLED or L.DISABLED, 1, 1, 1)
+            tip:AddLine(L.MINIMAP_TIP, 0.8, 0.8, 0.8, true)
+        end,
+    })
+    icon:Register("GuildHerald", launcher, db.minimap)
+end
+
+function ns.ToggleMinimapIcon()
+    local _, icon = MinimapIconLib()
+    if not icon then return end
+    db.minimap.hide = not db.minimap.hide
+    if db.minimap.hide then icon:Hide("GuildHerald") else icon:Show("GuildHerald") end
 end
 
 -- Shared with Config.lua ----------------------------------------------------
@@ -406,7 +468,11 @@ events:SetScript("OnEvent", function(_, event, ...)
         ns.SetLanguage(db.language)
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         CreateButton()
-        C_Timer.NewTicker(TICK, Refresh)
+        ns.CreateMinimapIcon()
+        events:UnregisterEvent("ADDON_LOADED")
+    elseif event == "PLAYER_LOGOUT" then
+        -- Keep SavedVariables tiny: only zones still on cooldown are written.
+        for _, g in pairs(db.guilds) do Prune(g) end
     elseif event == "PLAYER_ENTERING_WORLD" then
         wipe(dismissed)
         RequestState()
@@ -428,7 +494,7 @@ end)
 for _, e in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
     "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHANNEL_UI_UPDATE",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT",
 }) do
     events:RegisterEvent(e)
 end

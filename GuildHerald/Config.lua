@@ -110,8 +110,9 @@ local function CreateWindow()
     tinsert(UISpecialFrames, "GuildHeraldConfig") -- closes with Escape
 
     -- GG Forge logo as a faded background.
+    -- The texture is only loaded while the window is open (see OnShow/OnHide).
     local logo = frame:CreateTexture(nil, "ARTWORK")
-    logo:SetTexture(MEDIA .. "Logo")
+    ui.logo = logo
     logo:SetSize(260, 260)
     logo:SetPoint("CENTER", 0, -10)
     logo:SetAlpha(0.12)
@@ -307,7 +308,13 @@ local function CreateWindow()
         ui.link:HighlightText()
     end)
 
-    frame:SetScript("OnShow", Load)
+    frame:SetScript("OnShow", function()
+        ui.logo:SetTexture(MEDIA .. "Logo")
+        Load()
+    end)
+    frame:SetScript("OnHide", function()
+        ui.logo:SetTexture(nil)
+    end)
 end
 
 function ns.OpenConfig()

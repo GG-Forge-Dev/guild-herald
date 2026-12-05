@@ -5,11 +5,16 @@
 ## Notes-esMX: Reclutamiento de guild con un clic por zona y un cooldown compartido por toda la guild.
 ## Author: GG Forge
 ## Notes-ptBR: Recrutamento de guilda com um clique por zona e um cooldown compartilhado por toda a guilda.
-## Version: 0.2.0
+## Version: 0.3.0
 ## IconTexture: Interface\AddOns\GuildHerald\Media\Icon
 ## X-Website: https://gg-forge.com
 ## SavedVariables: GuildHeraldDB
 ## AllowLoadGameType: camelot
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Locales.lua
 Core.lua

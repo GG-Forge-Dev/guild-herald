@@ -52,12 +52,31 @@ El fondo lleva el logo de GG Forge y en la esquina inferior derecha aparece "Des
 | `/herald preview` | Muestra el mensaje solo a ti. |
 | `/herald lock` / `unlock` | Bloquea el botón. Desbloqueado, se mueve con Shift + arrastrar. |
 | `/herald reset` | Reinicia la posición del botón y el historial. |
+| `/herald minimap` | Muestra u oculta el icono del minimapa. |
 
 `/gherald` funciona igual que `/herald`.
 
 El botón: clic izquierdo publica, clic derecho lo oculta hasta la siguiente zona, Ctrl + clic abre la configuración, Shift + arrastrar lo mueve. También puedes asignar una tecla en **Opciones > Atajos de teclado > AddOns > GuildHerald**.
 
-El mensaje y el cooldown se guardan por guild, así que un personaje en otra guild tiene los suyos. Si tu guild no ha puesto mensaje, se usa uno genérico con el nombre de la guild. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
+El mensaje y el cooldown se guardan por guild, así que un personaje en otra guild tiene los suyos. Si tu guild no ha puesto mensaje, se usa uno genérico que recluta para el core de raid con el nombre de la guild, en el idioma elegido. El carácter `|` se cambia por `/`, porque el chat lo rechaza.
+
+## Icono del minimapa
+
+El addon registra su icono con LibDBIcon, la librería estándar de iconos de minimapa. Así lo recogen los agrupadores como MinimapButtonButton. Clic abre la configuración y clic derecho activa o desactiva el addon.
+
+## Ligero por diseño
+
+- Sin bucles periódicos: cuando la zona está en cooldown, un único temporizador lo despierta justo cuando vence.
+- La ventana de configuración se crea la primera vez que se abre, y el logo solo se carga en memoria mientras está abierta.
+- Al cerrar sesión se borran del historial las zonas que ya no están en cooldown, así que el archivo guardado ocupa casi nada.
+- Las librerías del minimapa (LibStub, LibDataBroker, LibDBIcon) se cargan una sola vez para todos los addons que las usan.
+- Los mensajes de otros addons por el canal oculto se descartan con una sola comparación del prefijo.
+
+Para ver lo que ocupa en tu juego:
+
+```
+/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("GuildHerald"), "KB")
+```
 
 ## Cómo probarlo en el juego
 
@@ -74,7 +93,7 @@ Con dos personas de la guild (A y B), las dos con el addon:
 
 1. A y B en zonas distintas. A publica en su zona.
 2. B entra en la zona de A: el botón **no** debe salir. `/herald status` en B muestra la zona con el nombre de A.
-3. Pasados 5 minutos, el botón vuelve a salir para B (se comprueba cada 15 segundos).
+3. Pasados 5 minutos, el botón vuelve a salir para B.
 4. B hace `/reload` o reconecta dentro de los 5 minutos: a los ~5 segundos pide el estado a la guild y sigue sin mostrar el botón en la zona de A.
 5. A y B en la misma zona libre: cuando uno publica, al otro se le oculta el botón en un momento.
 
