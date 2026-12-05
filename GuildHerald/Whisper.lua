@@ -3,6 +3,8 @@
 -- mouseover) and whispers ONE of them per click, with anti-spam limits:
 -- 20 seconds between whispers, 99 per day, and never the same player twice
 -- in 30 days. It never whispers on its own.
+-- The 30-day list is shared with the guild through hidden addon messages, so
+-- two members never whisper the same player.
 
 local _, ns = ...
 local L = ns.L
@@ -11,6 +13,7 @@ local MIN_INTERVAL = 20         -- seconds between whispers
 local DAILY_CAP = 99
 local REMEMBER = 30 * 86400     -- never whisper the same player again for 30 days
 local CANDIDATE_TTL = 30 * 60   -- forget players seen more than 30 minutes ago
+local HOUR = 3600               -- shared times travel in hours to keep messages short
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
 local candidates = {} -- ordered list of { name, level, class, seen }
@@ -112,6 +115,106 @@ local function ConsiderLater(unit)
     end)
 end
 
+-- Guild sync -----------------------------------------------------------------
+-- "W|name:hour,..."  players a member just whispered
+-- "WQ|hour"          a member logs in and asks for what it missed since then
+-- "WS|name:hour,..." the answer, from one member with the feature on
+
+local function Hour(t)
+    return math.floor((t or GetServerTime()) / HOUR)
+end
+
+-- One message per second, the client's limit for addon messages.
+local queue, sending = {}, false
+local function Flush()
+    local text = table.remove(queue, 1)
+    if not text then
+        sending = false
+        return
+    end
+    ns.SendAddon(text)
+    C_Timer.After(1, Flush)
+end
+
+local function Queue(text)
+    queue[#queue + 1] = text
+    if not sending then
+        sending = true
+        Flush()
+    end
+end
+
+-- Packs "name:hour" entries in messages of at most 250 bytes.
+local function SendList(kind, entries)
+    local text = kind .. "|"
+    for _, entry in ipairs(entries) do
+        if #text + #entry + 1 > 250 then
+            Queue(text)
+            text = kind .. "|"
+        end
+        text = text .. (text:sub(-1) == "|" and "" or ",") .. entry
+    end
+    Queue(text) -- sent even when empty, so the others know it was answered
+end
+
+local lastAnswerHeard = 0
+
+local function Answer(since)
+    local w = Settings()
+    if not w or not w.enabled then return end
+    local asked = GetTime()
+    -- Random wait: the first member to answer stops the others.
+    C_Timer.After(1 + math.random() * 3, function()
+        if lastAnswerHeard >= asked then return end
+        lastAnswerHeard = GetTime()
+        Prune(w)
+        local entries = {}
+        for name, t in pairs(w.sent) do
+            local h = Hour(t)
+            if h >= since then entries[#entries + 1] = name .. ":" .. h end
+        end
+        SendList("WS", entries)
+    end)
+end
+
+local function Receive(data)
+    local w = Settings()
+    if not w or not w.enabled then return end
+    local now = Hour()
+    for name, h in (data or ""):gmatch("([^,:]+):(%d+)") do
+        h = tonumber(h)
+        if h <= now + 1 and now - h < REMEMBER / HOUR then
+            local t = h * HOUR
+            if not w.sent[name] or w.sent[name] < t then w.sent[name] = t end
+        end
+    end
+    Prune(w) -- also drops from the list anyone a guildmate already whispered
+    UpdateButton()
+end
+
+function ns.OnWhisperSync(kind, data)
+    if kind == "WQ" then
+        Answer(tonumber(data) or 0)
+    else
+        if kind == "WS" then lastAnswerHeard = GetTime() end
+        Receive(data)
+    end
+end
+
+-- Asked once per session, a few seconds after the feature is on.
+local requested = false
+local function RequestList()
+    if requested then return end
+    requested = true
+    C_Timer.After(6, function()
+        local w = Settings()
+        if w and w.enabled then
+            -- One hour of margin: times travel rounded down to the hour.
+            ns.SendAddon(("WQ|%d"):format(math.max(0, (w.seenH or 0) - 1)))
+        end
+    end)
+end
+
 local function ColoredName(c)
     local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local short = Ambiguate(c.name, "none")
@@ -144,6 +247,7 @@ function GuildHerald_WhisperNext()
     w.sent[c.name] = GetServerTime()
     w.count = SentToday(w) + 1
     lastWhisper = GetTime()
+    Queue(("W|%s:%d"):format(c.name, Hour()))
     ns.Print(L.WHISPER_SENT:format(ColoredName(c), w.count, DAILY_CAP))
     UpdateButton()
     if ns.RefreshWhisperConfig then ns.RefreshWhisperConfig() end
@@ -278,7 +382,7 @@ function ns.ApplyWhisper()
     for _, e in ipairs(SCAN_EVENTS) do
         if on then events:RegisterEvent(e) else events:UnregisterEvent(e) end
     end
-    if not on then ns.ClearWhisperList() end
+    if on then RequestList() else ns.ClearWhisperList() end
     UpdateButton()
 end
 
@@ -293,13 +397,17 @@ events:SetScript("OnEvent", function(_, event, unit)
         CreateButton()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_GUILD_UPDATE" then
         ns.ApplyWhisper()
+    elseif event == "PLAYER_LOGOUT" then
+        -- Up to here we heard every whisper live; next login asks from here.
+        local w = Settings()
+        if w and w.enabled then w.seenH = Hour() end
     else
         UpdateButton()
     end
 end)
 
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT" }) do
     events:RegisterEvent(e)
 end
 

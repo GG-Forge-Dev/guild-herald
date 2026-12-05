@@ -479,6 +479,9 @@ local function OnAddonMessage(prefix, text, _, sender)
             mapID, ts = tonumber(mapID), tonumber(ts)
             if mapID and ts then Record(g, mapID, ts, by, tonumber(cd)) end
         end
+    elseif kind == "W" or kind == "WS" or kind == "WQ" then
+        ns.OnWhisperSync(kind, a) -- players already whispered, see Whisper.lua
+        return
     end
     Refresh()
 end
@@ -553,6 +556,7 @@ ns.MIN_COOLDOWN = MIN_COOLDOWN
 ns.MAX_COOLDOWN = MAX_COOLDOWN
 ns.Refresh = Refresh
 ns.MAX_MSG = MAX_MSG
+ns.SendAddon = SendAddon
 function ns.DB() return db end
 function ns.ResetButton()
     db.point = nil

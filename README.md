@@ -55,7 +55,7 @@ Viene **desactivado**. Se activa en la pestaña **Susurros** de la ventana de co
 - Límites anti-spam, que no se pueden cambiar:
   - 20 segundos entre susurros.
   - Máximo 99 al día.
-  - Nunca dos veces a la misma persona en 30 días.
+  - Nunca dos veces a la misma persona en 30 días, **contando a toda la guild**: cada susurro se avisa en secreto al resto de miembros con el addon, y quien se conecta pide lo que se perdió.
 - Los jugadores vistos hace más de 30 minutos salen de la lista.
 
 Los susurros masivos pueden acabar en denuncias y en que el juego silencie la cuenta, así que estos límites protegen a quien usa el addon.
@@ -135,6 +135,9 @@ Prefijo de addon `GHERALD`, canal `GUILD`:
 - `C|fecha|minutos` - cooldown de la guild fijado por un oficial.
 - `Q` - un miembro recién conectado pide el estado. Todos responden con su `Z`.
 - `S|mapID:timestamp:nombre:cooldown,...` - respuesta con las zonas en cooldown, seguida del cooldown de la guild. Responde un solo miembro: cada uno espera de 1 a 4 segundos al azar y no responde si ya lo hizo otro.
+- `W|nombre:hora` - un miembro acaba de susurrar a ese jugador. La hora va en horas desde 1970 para que el mensaje sea corto.
+- `WQ|hora` - un miembro con los susurros activados se conecta y pide los susurros que se perdió desde esa hora.
+- `WS|nombre:hora,...` - respuesta, de un solo miembro y con el mismo sorteo que `S`. Si la lista es larga va en varios mensajes, uno por segundo.
 
 Las zonas se identifican por el `mapID` del mapa de zona, así que funciona aunque los miembros jueguen con el cliente en idiomas distintos. Si dos miembros publican casi a la vez, queda el aviso con el timestamp más bajo. Con los turnos, eso solo puede pasar entre los 2 que tienen el turno en ese momento.
 
