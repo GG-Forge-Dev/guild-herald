@@ -42,6 +42,62 @@ local function ShowStatus(text, r, g, b)
     end)
 end
 
+-- Tabs ----------------------------------------------------------------------
+
+local TABS = { "general", "whisper" }
+local pages, tabs = nil, {}
+local selected = "general"
+
+-- Blizzard's tab look when the client has it, plain buttons otherwise.
+local TAB_TEMPLATE = C_XMLUtil and C_XMLUtil.GetTemplateInfo
+    and C_XMLUtil.GetTemplateInfo("PanelTabButtonTemplate") and "PanelTabButtonTemplate"
+
+local function UpdateTabTexts()
+    tabs.general:SetText(L.UI_TAB_GENERAL)
+    tabs.whisper:SetText(L.UI_WHISPER)
+    for _, tab in pairs(tabs) do
+        if TAB_TEMPLATE and PanelTemplates_TabResize then
+            PanelTemplates_TabResize(tab, 0)
+        else
+            tab:SetWidth(tab:GetTextWidth() + 40)
+        end
+    end
+end
+
+local function SelectTab(name)
+    selected = name
+    for i, key in ipairs(TABS) do
+        local on = key == name
+        if on then pages[key]:Show() else pages[key]:Hide() end
+        if not TAB_TEMPLATE then
+            if on then tabs[key]:Disable() else tabs[key]:Enable() end
+        elseif PanelTemplates_SetTab and on then
+            PanelTemplates_SetTab(frame, i)
+        end
+    end
+end
+
+-- Tabs hang below the window, like the character window's.
+local function CreateTabs()
+    for i, key in ipairs(TABS) do
+        -- PanelTemplates finds tabs by the name <window>Tab<n>.
+        local tab = CreateFrame("Button", "GuildHeraldConfigTab" .. i, frame, TAB_TEMPLATE or "UIPanelButtonTemplate")
+        tab:SetID(i)
+        if not TAB_TEMPLATE then tab:SetHeight(24) end
+        if i == 1 then
+            tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, TAB_TEMPLATE and 2 or -2)
+        else
+            tab:SetPoint("LEFT", tabs[TABS[i - 1]], "RIGHT", TAB_TEMPLATE and -14 or 4, 0)
+        end
+        tab:SetScript("OnClick", function() SelectTab(key) end)
+        tabs[key] = tab
+    end
+    if TAB_TEMPLATE and PanelTemplates_SetNumTabs then PanelTemplates_SetNumTabs(frame, #TABS) end
+    UpdateTabTexts()
+end
+
+-- General tab -----------------------------------------------------------------
+
 -- Texts that change with the language.
 local function ApplyTexts()
     local g, key = ns.GuildData()
@@ -58,7 +114,7 @@ local function ApplyTexts()
     ui.languageLabel:SetText(L.UI_LANGUAGE)
     ui.langButtons.auto:SetText(L.UI_AUTO)
     ui.resetPos:SetText(L.UI_RESET_POS)
-    ui.whisper:SetText(L.UI_WHISPER)
+    UpdateTabTexts()
     ui.credit.text:SetText(L.UI_DEVELOPED)
     ui.linkHint:SetText(L.UI_COPY)
     ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(math.floor(ui.cooldown:GetValue() + 0.5)))
@@ -127,14 +183,24 @@ local function CreateWindow()
     ui.title = Label(frame, "GameFontHighlight")
     ui.title:SetPoint("TOP", 0, -6)
 
+    -- One page per tab; both cover the whole window.
+    local general = CreateFrame("Frame", nil, frame)
+    general:SetAllPoints()
+    general:SetScript("OnShow", Load)
+    local whisper = CreateFrame("Frame", nil, frame)
+    whisper:SetAllPoints()
+    ns.BuildWhisperPage(whisper)
+    pages = { general = general, whisper = whisper }
+    CreateTabs()
+
     -- Message box.
-    ui.messageLabel = Label(frame, "GameFontNormal")
+    ui.messageLabel = Label(general, "GameFontNormal")
     ui.messageLabel:SetPoint("TOPLEFT", 18, -36)
 
-    ui.permission = Label(frame, "GameFontDisableSmall")
+    ui.permission = Label(general, "GameFontDisableSmall")
     ui.permission:SetPoint("TOPLEFT", 18, -54)
 
-    local box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    local box = CreateFrame("Frame", nil, general, "BackdropTemplate")
     box:SetPoint("TOPLEFT", 16, -72)
     box:SetSize(WIDTH - 32, 96)
     box:SetBackdrop({
@@ -161,17 +227,17 @@ local function CreateWindow()
     box:EnableMouse(true)
     box:SetScript("OnMouseDown", function() ui.edit:SetFocus() end)
 
-    ui.counter = Label(frame, "GameFontNormalSmall")
+    ui.counter = Label(general, "GameFontNormalSmall")
     ui.counter:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", -4, -4)
 
-    ui.status = Label(frame, "GameFontNormalSmall")
+    ui.status = Label(general, "GameFontNormalSmall")
     ui.status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 4, -4)
     ui.status:SetPoint("RIGHT", ui.counter, "LEFT", -8, 0)
     ui.status:SetJustifyH("LEFT")
 
     -- Message buttons.
     local function MakeButton(width)
-        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        local b = CreateFrame("Button", nil, general, "UIPanelButtonTemplate")
         b:SetSize(width, 24)
         return b
     end
@@ -204,29 +270,29 @@ local function CreateWindow()
     ui.default:SetScript("OnClick", function() SaveConfig(nil) end)
 
     -- Options.
-    ui.enabled = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.enabled = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
     ui.enabled:SetPoint("TOPLEFT", ui.save, "BOTTOMLEFT", -4, -16)
     ui.enabled:SetScript("OnClick", function(self)
         ns.DB().enabled = self:GetChecked() and true or false
         ns.Refresh()
     end)
 
-    ui.lock = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.lock = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
     ui.lock:SetPoint("LEFT", ui.enabled, "RIGHT", 110, 0)
     ui.lock:SetScript("OnClick", function(self)
         ns.DB().locked = self:GetChecked() and true or false
     end)
 
-    ui.minimap = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.minimap = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
     ui.minimap:SetPoint("LEFT", ui.lock, "RIGHT", 120, 0)
     ui.minimap:SetScript("OnClick", function(self)
         ns.SetMinimapIcon(self:GetChecked() and true or false)
     end)
 
-    ui.cooldownLabel = Label(frame, "GameFontNormal")
+    ui.cooldownLabel = Label(general, "GameFontNormal")
     ui.cooldownLabel:SetPoint("TOPLEFT", ui.enabled, "BOTTOMLEFT", 4, -12)
 
-    ui.cooldown = CreateFrame("Slider", "GuildHeraldConfigCooldown", frame, "OptionsSliderTemplate")
+    ui.cooldown = CreateFrame("Slider", "GuildHeraldConfigCooldown", general, "OptionsSliderTemplate")
     ui.cooldown:SetPoint("TOPLEFT", ui.cooldownLabel, "BOTTOMLEFT", 0, -10)
     ui.cooldown:SetWidth(220)
     ui.cooldown:SetMinMaxValues(ns.MIN_COOLDOWN, ns.MAX_COOLDOWN)
@@ -249,7 +315,7 @@ local function CreateWindow()
     ui.resetPos:SetScript("OnClick", function() ns.ResetButton() end)
 
     -- Language.
-    ui.languageLabel = Label(frame, "GameFontNormal")
+    ui.languageLabel = Label(general, "GameFontNormal")
     ui.languageLabel:SetPoint("TOPLEFT", ui.cooldown, "BOTTOMLEFT", 0, -26)
 
     ui.langButtons = {}
@@ -272,14 +338,10 @@ local function CreateWindow()
         previous = b
     end
 
-    ui.whisper = MakeButton(110)
-    ui.whisper:SetPoint("LEFT", previous, "RIGHT", 18, 0)
-    ui.whisper:SetScript("OnClick", function() ns.OpenWhisperConfig() end)
-
     -- Zones on cooldown for the guild.
-    ui.zonesLabel = Label(frame, "GameFontNormal")
+    ui.zonesLabel = Label(general, "GameFontNormal")
     ui.zonesLabel:SetPoint("TOPLEFT", ui.languageLabel, "BOTTOMLEFT", 0, -22)
-    ui.zones = Label(frame, "GameFontHighlightSmall")
+    ui.zones = Label(general, "GameFontHighlightSmall")
     ui.zones:SetPoint("TOPLEFT", ui.zonesLabel, "BOTTOMLEFT", 0, -6)
     ui.zones:SetWidth(WIDTH - 40)
     ui.zones:SetJustifyH("LEFT")
@@ -333,16 +395,21 @@ local function CreateWindow()
 
     frame:SetScript("OnShow", function()
         ui.logo:SetTexture(MEDIA .. "Logo")
-        Load()
+        UpdateTabTexts()
     end)
+    SelectTab(selected)
     frame:SetScript("OnHide", function()
         ui.logo:SetTexture(nil)
     end)
 end
 
-function ns.OpenConfig()
+-- Toggles the window, or opens it on the given tab ("general" or "whisper").
+function ns.OpenConfig(tab)
     if not frame then CreateWindow() end
-    if frame:IsShown() then
+    if tab then
+        SelectTab(tab)
+        frame:Show()
+    elseif frame:IsShown() then
         frame:Hide()
     else
         frame:Show()
@@ -350,5 +417,5 @@ function ns.OpenConfig()
 end
 
 function ns.RefreshConfig()
-    if frame and frame:IsShown() then Load() end
+    if pages and pages.general:IsVisible() then Load() end
 end

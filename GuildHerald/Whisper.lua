@@ -249,7 +249,7 @@ local function CreateButton()
     button:SetScript("OnClick", function(self, mouse)
         if self.dragging then return end
         if IsControlKeyDown() then
-            ns.OpenWhisperConfig()
+            ns.OpenConfig("whisper")
         elseif mouse == "RightButton" then
             SkipNext()
         else

@@ -1,12 +1,11 @@
--- GuildHerald whisper recruiting settings window - by GG Forge
+-- GuildHerald whisper recruiting tab of the settings window - by GG Forge
 
 local _, ns = ...
 local L = ns.L
 
-local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
-local WIDTH, HEIGHT = 440, 470
+local WIDTH = 480
 
-local frame -- created the first time the window opens
+local page -- the tab page, built the first time the window opens
 local ui = {}
 
 local function Label(parent, template)
@@ -41,7 +40,6 @@ local function UpdateStats()
 end
 
 local function ApplyTexts()
-    ui.title:SetText(L.W_TITLE)
     SetCheckLabel(ui.enabled, L.W_ENABLED)
     ui.note:SetText(L.W_NOTE)
     ui.messageLabel:SetText(L.W_MESSAGE)
@@ -80,30 +78,11 @@ local function Load()
     ApplyTexts()
 end
 
-local function CreateWindow()
-    frame = CreateFrame("Frame", "GuildHeraldWhisperConfig", UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(WIDTH, HEIGHT)
-    frame:SetPoint("CENTER", 60, -30)
-    frame:SetFrameStrata("DIALOG")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    frame:Hide()
-    tinsert(UISpecialFrames, "GuildHeraldWhisperConfig")
+-- Builds the whisper tab inside the settings window (see Config.lua).
+function ns.BuildWhisperPage(parent)
+    page = parent
 
-    local logo = frame:CreateTexture(nil, "ARTWORK")
-    logo:SetSize(240, 240)
-    logo:SetPoint("CENTER", 0, -10)
-    logo:SetAlpha(0.12)
-    ui.logo = logo
-
-    ui.title = Label(frame, "GameFontHighlight")
-    ui.title:SetPoint("TOP", 0, -6)
-
-    ui.enabled = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    ui.enabled = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
     ui.enabled:SetPoint("TOPLEFT", 14, -30)
     ui.enabled:SetScript("OnClick", function(self)
         local w = ns.WhisperSettings()
@@ -113,15 +92,15 @@ local function CreateWindow()
         UpdateStats()
     end)
 
-    ui.note = Label(frame, "GameFontDisableSmall")
+    ui.note = Label(page, "GameFontDisableSmall")
     ui.note:SetPoint("TOPLEFT", 18, -62)
     ui.note:SetWidth(WIDTH - 36)
     ui.note:SetJustifyH("LEFT")
 
-    ui.messageLabel = Label(frame, "GameFontNormal")
+    ui.messageLabel = Label(page, "GameFontNormal")
     ui.messageLabel:SetPoint("TOPLEFT", 18, -96)
 
-    local box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    local box = CreateFrame("Frame", nil, page, "BackdropTemplate")
     box:SetPoint("TOPLEFT", 16, -114)
     box:SetSize(WIDTH - 32, 78)
     box:SetBackdrop({
@@ -147,15 +126,15 @@ local function CreateWindow()
     box:EnableMouse(true)
     box:SetScript("OnMouseDown", function() ui.edit:SetFocus() end)
 
-    ui.counter = Label(frame, "GameFontNormalSmall")
+    ui.counter = Label(page, "GameFontNormalSmall")
     ui.counter:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", -4, -4)
-    ui.status = Label(frame, "GameFontNormalSmall")
+    ui.status = Label(page, "GameFontNormalSmall")
     ui.status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 4, -4)
     ui.status:SetPoint("RIGHT", ui.counter, "LEFT", -8, 0)
     ui.status:SetJustifyH("LEFT")
 
     local function MakeButton(width)
-        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
         b:SetSize(width, 24)
         return b
     end
@@ -189,9 +168,9 @@ local function CreateWindow()
     ui.default:SetPoint("LEFT", ui.preview, "RIGHT", 8, 0)
     ui.default:SetScript("OnClick", function() SaveMessage(nil) end)
 
-    ui.levelLabel = Label(frame, "GameFontNormal")
+    ui.levelLabel = Label(page, "GameFontNormal")
     ui.levelLabel:SetPoint("TOPLEFT", ui.save, "BOTTOMLEFT", 2, -16)
-    ui.level = CreateFrame("Slider", "GuildHeraldWhisperLevel", frame, "OptionsSliderTemplate")
+    ui.level = CreateFrame("Slider", "GuildHeraldWhisperLevel", page, "OptionsSliderTemplate")
     ui.level:SetPoint("TOPLEFT", ui.levelLabel, "BOTTOMLEFT", 0, -10)
     ui.level:SetWidth(200)
     ui.level:SetMinMaxValues(1, 60)
@@ -215,11 +194,11 @@ local function CreateWindow()
     ui.resetPos:SetScript("OnClick", function() ns.ResetWhisperButton() end)
 
     -- Classes, three per row.
-    ui.classesLabel = Label(frame, "GameFontNormal")
+    ui.classesLabel = Label(page, "GameFontNormal")
     ui.classesLabel:SetPoint("TOPLEFT", ui.level, "BOTTOMLEFT", 0, -24)
     ui.classes = {}
     for i, class in ipairs(ns.WHISPER_CLASSES) do
-        local check = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        local check = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
         local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
         check:SetPoint("TOPLEFT", ui.classesLabel, "BOTTOMLEFT", -4 + col * 135, -4 - row * 26)
         check:SetScript("OnClick", function(self)
@@ -229,28 +208,19 @@ local function CreateWindow()
         ui.classes[class] = check
     end
 
-    ui.stats = Label(frame, "GameFontHighlight")
-    ui.stats:SetPoint("BOTTOMLEFT", 18, 18)
+    ui.stats = Label(page, "GameFontHighlight")
+    ui.stats:SetPoint("TOPLEFT", ui.classesLabel, "BOTTOMLEFT", 0, -96)
 
     ui.clear = MakeButton(120)
-    ui.clear:SetPoint("BOTTOMRIGHT", -16, 14)
+    ui.clear:SetPoint("LEFT", ui.stats, "LEFT", WIDTH - 158, 0)
     ui.clear:SetScript("OnClick", function()
         ns.ClearWhisperList()
         UpdateStats()
     end)
 
-    frame:SetScript("OnShow", function()
-        ui.logo:SetTexture(MEDIA .. "Logo")
-        Load()
-    end)
-    frame:SetScript("OnHide", function() ui.logo:SetTexture(nil) end)
-end
-
-function ns.OpenWhisperConfig()
-    if not frame then CreateWindow() end
-    if frame:IsShown() then frame:Hide() else frame:Show() end
+    page:SetScript("OnShow", Load)
 end
 
 function ns.RefreshWhisperConfig()
-    if frame and frame:IsShown() then UpdateStats() end
+    if page and page:IsVisible() then UpdateStats() end
 end

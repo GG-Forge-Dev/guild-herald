@@ -46,7 +46,7 @@ Cada guild tiene su propia configuración, así que un personaje en otra guild t
 
 ## Reclutamiento por susurro
 
-Viene **desactivado**. Se activa en la ventana de configuración, botón **Susurros**.
+Viene **desactivado**. Se activa en la pestaña **Susurros** de la ventana de configuración.
 
 - El addon va apuntando a los jugadores cercanos de tu facción **sin guild**: los que ves con placa de nombre, tu objetivo y el que tienes bajo el ratón. Solo lo hace mientras la función está activada, y no en campos de batalla ni arenas.
 - Filtros: nivel mínimo (60 por defecto) y las clases que te interesen.
@@ -62,7 +62,7 @@ Los susurros masivos pueden acabar en denuncias y en que el juego silencie la cu
 
 ## Ventana de configuración
 
-Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el botón para abrirla. Desde ahí puedes:
+Escribe `/herald`, haz clic en el icono del minimapa o haz **Ctrl + clic** en el botón para abrirla. Tiene dos pestañas: **General**, para el mensaje de General, y **Susurros**, para el reclutamiento por susurro. En General puedes:
 
 - Ver y editar el mensaje de reclutamiento de tu guild, con contador de caracteres (máximo 255).
 - Guardar, ver una vista previa en tu chat o volver al mensaje por defecto.
