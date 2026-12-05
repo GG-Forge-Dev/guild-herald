@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="GUILDHERALD_POST" header="GUILDHERALD" category="ADDONS">
+        GuildHerald_Post()
+    </Binding>
+</Bindings>

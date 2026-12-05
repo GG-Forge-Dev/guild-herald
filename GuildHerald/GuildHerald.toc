@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: GuildHerald
+## Notes: Guild recruiting with one click per zone and a cooldown shared by the whole guild.
+## Notes-esES: Reclutamiento de guild con un clic por zona y un cooldown compartido por toda la guild.
+## Notes-esMX: Reclutamiento de guild con un clic por zona y un cooldown compartido por toda la guild.
+## Author: GG Forge
+## Version: 0.1.0
+## SavedVariables: GuildHeraldDB
+## AllowLoadGameType: camelot
+
+Locales.lua
+Core.lua
