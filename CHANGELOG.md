@@ -1,5 +1,6 @@
 # GuildHerald 1.0.5
 
+- The minimum cooldown per zone goes up from 5 to 10 minutes, so General channels see the guild's message less often. Guilds that had it below 10 minutes now use 10.
 - Fixed: a post to General only counts once the game shows it in the channel. If the server refuses it (for example "You are not on channel 1") or it never shows up, the zone stays free, the guild is not told it was covered, and the addon tells you to try again.
 
 # GuildHerald 1.0.4

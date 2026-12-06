@@ -2,7 +2,7 @@
 
 **English** · [Español](README.es.md)
 
-A free recruiting addon for **World of Warcraft Forever**. Post your guild's recruiting message to each zone's General channel with **one click**, without your guildmates repeating it: a per-zone cooldown (at least 5 minutes) is shared by every member who runs the addon.
+A free recruiting addon for **World of Warcraft Forever**. Post your guild's recruiting message to each zone's General channel with **one click**, without your guildmates repeating it: a per-zone cooldown (at least 10 minutes) is shared by every member who runs the addon.
 
 Made by **[GG Forge](https://gg-forge.com/en/?ref=guildherald)**. Free and open source (MIT license).
 
@@ -30,7 +30,7 @@ When several guildmates with the addon are in the same zone, the button does not
 ### Message and cooldown
 
 - **The message is personal:** every player writes their own in the settings window. If you have not written one, a generic PvE and PvP recruiting message with your guild's name is used.
-- **The cooldown is for the whole guild** and only the guild master and officers can change it, from 5 to 60 minutes. Nobody can go below 5 minutes, so channels never fill up with your guild's messages.
+- **The cooldown is for the whole guild** and only the guild master and officers can change it, from 10 to 60 minutes. Nobody can go below 10 minutes, so channels never fill up with your guild's messages.
 
 ## Whisper recruiting
 

@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español**
 
-Addon de World of Warcraft Forever para reclutar en el canal General de cada zona con **un clic**, sin que la guild repita el mensaje: el cooldown por zona (5 minutos como mínimo) es compartido entre todos los miembros que llevan el addon.
+Addon de World of Warcraft Forever para reclutar en el canal General de cada zona con **un clic**, sin que la guild repita el mensaje: el cooldown por zona (10 minutos como mínimo) es compartido entre todos los miembros que llevan el addon.
 
 Hecho por **GG Forge**. Gratis y de código abierto (licencia MIT).
 
@@ -50,7 +50,7 @@ Para que el cooldown compartido funcione, los demás miembros de la guild tambi�
 - **El mensaje es personal:** cada jugador escribe el suyo en la ventana y se guarda solo en su ordenador. Si no ha escrito ninguno, se usa uno genérico que recluta para PvE y PvP con el nombre de la guild.
 - **El cooldown es de la guild:** solo el GM y los oficiales (los dos rangos más altos) pueden cambiarlo. Al guardarlo, llega a toda la guild por el canal oculto de addons, y quien se conecta más tarde lo recibe al entrar. Al resto, la barra le sale bloqueada.
 - El addon comprueba con la lista de la guild que quien envía el cooldown tiene rango de oficial, así que nadie más puede cambiarlo.
-- El cooldown mínimo es de 5 minutos y no se puede bajar, para no llenar los canales. Además, cada publicación lleva oculto el cooldown de quien la hizo, y el resto lo respeta aunque tenga otro valor.
+- El cooldown mínimo es de 10 minutos y no se puede bajar, para no llenar los canales. Además, cada publicación lleva oculto el cooldown de quien la hizo, y el resto lo respeta aunque tenga otro valor.
 
 Cada guild tiene su propia configuración, así que un personaje en otra guild tiene la suya.
 
@@ -120,15 +120,15 @@ Con una persona:
 2. En la ventana (`/herald`), pulsa Vista previa para ver el mensaje.
 3. Pulsa el botón: el mensaje sale en General y el botón desaparece.
 4. Abre la ventana: en "Zonas en cooldown" aparece la zona con tu nombre.
-5. Cambia de zona: el botón vuelve a salir para la nueva zona. Vuelve a la primera: no sale hasta que pasen 5 minutos.
+5. Cambia de zona: el botón vuelve a salir para la nueva zona. Vuelve a la primera: no sale hasta que pasen 10 minutos.
 6. Entra en una BG o mazmorra: el botón no sale.
 
 Con dos personas de la guild (A y B), las dos con el addon:
 
 1. A y B en zonas distintas. A publica en su zona.
 2. B entra en la zona de A: el botón **no** debe salir. En la ventana de B, "Zonas en cooldown" muestra la zona con el nombre de A.
-3. Pasados 5 minutos, el botón vuelve a salir para B.
-4. B hace `/reload` o reconecta dentro de los 5 minutos: a los ~5 segundos pide el estado a la guild y sigue sin mostrar el botón en la zona de A.
+3. Pasados 10 minutos, el botón vuelve a salir para B.
+4. B hace `/reload` o reconecta dentro de los 10 minutos: a los ~5 segundos pide el estado a la guild y sigue sin mostrar el botón en la zona de A.
 5. A y B en la misma zona libre: cuando uno publica, al otro se le oculta el botón en un momento.
 
 Turnos (hacen falta 3 o más personas de la guild en la misma zona libre):
