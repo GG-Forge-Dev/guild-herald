@@ -1,3 +1,7 @@
+# GuildHerald 1.0.2
+
+- When you reach the daily limit of 99 whispers, the whisper button hides and the addon stops looking for players until the next day, instead of showing a disabled button.
+
 # GuildHerald 1.0.1
 
 - Fixed: the "Zones on cooldown" list and the whisper button now switch language right away when you change it in the settings.
