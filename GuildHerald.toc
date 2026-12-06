@@ -10,6 +10,7 @@
 ## X-Website: https://gg-forge.com
 ## X-License: MIT
 ## X-Curse-Project-ID: 1854722
+## X-Wago-ID: n6VYWZNd
 ## SavedVariables: GuildHeraldDB
 ## AllowLoadGameType: camelot
 
