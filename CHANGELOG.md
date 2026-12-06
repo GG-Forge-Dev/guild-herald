@@ -1,3 +1,8 @@
+# GuildHerald 1.0.3
+
+- Half the download size: smaller logo and icon, and the Lua files ship without comments.
+- The two tabs of the settings window now share the same widgets, with no change in behavior.
+
 # GuildHerald 1.0.2
 
 - When you reach the daily limit of 99 whispers, the whisper button hides and the addon stops looking for players until the next day, instead of showing a disabled button.
