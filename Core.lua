@@ -141,13 +141,14 @@ local function ZoneName(mapID)
 end
 
 -- The first server channel is "General" in the client language.
+-- Returns its number and its name without the zone.
 local function GeneralChannel()
     local general = EnumerateServerChannels()
     local list = { GetChannelList() }
     for i = 1, #list, 3 do
         local id, name, disabled = list[i], list[i + 1], list[i + 2]
         if name and not disabled and (name == general or name:find("^General")) then
-            return id
+            return id, name
         end
     end
     return nil
@@ -322,7 +323,49 @@ function Refresh()
     end
 end
 
+-- A post only counts once the server echoes it back on General. Until then
+-- the zone stays free, so a message the server refused can be sent again.
+local CONFIRM_SECONDS = 5
+local FAILED_NOTICES = { NOT_MEMBER = true, MUTED = true, BANNED = true, THROTTLED = true, TRIAL_RESTRICTED = true }
+local pending      -- { mapID, ts, channel, name } while we wait for the echo
+local confirmFrame -- listens to channel chat only while a post is pending
+
+local function StopWaiting()
+    pending = nil
+    confirmFrame:UnregisterAllEvents()
+end
+
+local function PostConfirmed()
+    local p = pending
+    StopWaiting()
+    local g = GuildData()
+    if g then
+        Record(g, p.mapID, p.ts, PlayerName(), g.cooldown)
+        SendAddon(("P|%s|%d|%s|%d"):format(p.mapID, p.ts, PROTOCOL, g.cooldown))
+    end
+    Refresh()
+end
+
+local function PostFailed()
+    local p = pending
+    StopWaiting()
+    Print(L.POST_FAILED:format(p.name))
+    Refresh()
+end
+
+-- Same arguments for CHAT_MSG_CHANNEL and CHAT_MSG_CHANNEL_NOTICE; the 8th
+-- is the channel number.
+local function OnConfirmEvent(_, event, text, sender, _, _, _, _, _, index)
+    if not pending or Secret(text, sender, index) or index ~= pending.channel then return end
+    if event == "CHAT_MSG_CHANNEL" then
+        if ShortName(sender) == PlayerName() then PostConfirmed() end
+    elseif FAILED_NOTICES[text] then
+        PostFailed()
+    end
+end
+
 function GuildHerald_Post()
+    if pending then return end
     local g, key = GuildData()
     if not g then Print(L.NO_GUILD) return end
     if IsInInstance() then return end
@@ -344,16 +387,23 @@ function GuildHerald_Post()
         Print(L.NOT_YOUR_TURN:format(table.concat(current, ", ")))
         return
     end
-    local channel = GeneralChannel()
+    local channel, channelName = GeneralChannel()
     if not channel then Print(L.NO_GENERAL) return end
+
+    local p = { mapID = mapID, ts = GetServerTime(), channel = channel, name = channelName }
+    pending = p
+    if not confirmFrame then
+        confirmFrame = CreateFrame("Frame")
+        confirmFrame:SetScript("OnEvent", OnConfirmEvent)
+    end
+    confirmFrame:RegisterEvent("CHAT_MSG_CHANNEL")
+    confirmFrame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
+    C_Timer.After(CONFIRM_SECONDS, function()
+        if pending == p then PostFailed() end
+    end)
 
     local send = C_ChatInfo.SendChatMessage or SendChatMessage
     send(GetMessage(g, key), "CHANNEL", nil, channel)
-
-    local ts = GetServerTime()
-    Record(g, mapID, ts, PlayerName(), g.cooldown)
-    SendAddon(("P|%s|%d|%s|%d"):format(mapID, ts, PROTOCOL, g.cooldown))
-    Refresh()
 end
 
 local function CreateButton()
