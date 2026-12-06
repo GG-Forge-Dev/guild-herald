@@ -426,6 +426,7 @@ function UpdateButton()
     button:SetWidth(math.max(170, button:GetFontString():GetStringWidth() + 30))
     button:Show()
 end
+ns.UpdateWhisperButton = UpdateButton
 
 local function CreateButton()
     button = CreateFrame("Button", "GuildHeraldWhisperButton", UIParent, "UIPanelButtonTemplate")

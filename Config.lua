@@ -99,6 +99,19 @@ end
 
 -- General tab -----------------------------------------------------------------
 
+-- The zones list is localized too ("5 min ago", "None right now").
+local function UpdateZones()
+    local zones = ns.ActiveZones()
+    if zones and #zones > 0 then
+        local lines = {}
+        for i = 1, math.min(#zones, MAX_ZONES) do lines[i] = zones[i] end
+        if #zones > MAX_ZONES then lines[#lines + 1] = L.UI_ZONES_MORE:format(#zones - MAX_ZONES) end
+        ui.zones:SetText(table.concat(lines, "\n"))
+    else
+        ui.zones:SetText(L.UI_ZONES_NONE)
+    end
+end
+
 -- Texts that change with the language.
 local function ApplyTexts()
     local g, key = ns.GuildData()
@@ -112,6 +125,7 @@ local function ApplyTexts()
     SetCheckLabel(ui.lock, L.UI_LOCK)
     SetCheckLabel(ui.minimap, L.UI_MINIMAP)
     ui.zonesLabel:SetText(L.UI_ZONES)
+    UpdateZones()
     ui.languageLabel:SetText(L.UI_LANGUAGE)
     ui.langButtons.auto:SetText(L.UI_AUTO)
     ui.resetPos:SetText(L.UI_RESET_POS)
@@ -153,15 +167,6 @@ local function Load()
     ui.enabled:SetChecked(db.enabled)
     ui.lock:SetChecked(db.locked)
     ui.minimap:SetChecked(not (db.minimap and db.minimap.hide))
-    local zones = ns.ActiveZones()
-    if zones and #zones > 0 then
-        local lines = {}
-        for i = 1, math.min(#zones, MAX_ZONES) do lines[i] = zones[i] end
-        if #zones > MAX_ZONES then lines[#lines + 1] = L.UI_ZONES_MORE:format(#zones - MAX_ZONES) end
-        ui.zones:SetText(table.concat(lines, "\n"))
-    else
-        ui.zones:SetText(L.UI_ZONES_NONE)
-    end
     UpdateLanguageButtons()
     ApplyTexts()
 end
@@ -342,6 +347,7 @@ local function CreateWindow()
             UpdateLanguageButtons()
             ApplyTexts()
             ns.Refresh()
+            ns.UpdateWhisperButton()
         end)
         ui.langButtons[lang.code] = b
         previous = b
