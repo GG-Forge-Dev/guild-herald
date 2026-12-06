@@ -9,39 +9,8 @@ local MAX_ZONES = 4 -- zones listed in the window; the rest are counted
 
 local frame -- created the first time the window opens
 local ui = {}
-
-local function Label(parent, template, text)
-    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
-    if text then fs:SetText(text) end
-    return fs
-end
-
-local function SetCheckLabel(check, text)
-    check.label = check.label or Label(check, "GameFontHighlight")
-    check.label:SetPoint("LEFT", check, "RIGHT", 2, 1)
-    check.label:SetText(text)
-end
-
-local function UpdateCounter()
-    local text = ns.SanitizeMessage(ui.edit:GetText())
-    local len = #text
-    ui.counter:SetText(L.UI_COUNTER:format(len))
-    if len > ns.MAX_MSG then
-        ui.counter:SetTextColor(1, 0.2, 0.2)
-    else
-        ui.counter:SetTextColor(0.7, 0.7, 0.7)
-    end
-end
-
-local function ShowStatus(text, r, g, b)
-    ui.status:SetText(text)
-    ui.status:SetTextColor(r or 0.4, g or 1, b or 0.4)
-    ui.status.token = (ui.status.token or 0) + 1
-    local token = ui.status.token
-    C_Timer.After(3, function()
-        if ui.status.token == token then ui.status:SetText("") end
-    end)
-end
+local W = ns.Widgets
+local Label, SetCheckLabel = W.Label, W.SetCheckLabel
 
 -- Tabs ----------------------------------------------------------------------
 
@@ -118,9 +87,7 @@ local function ApplyTexts()
     ui.title:SetText("GuildHerald")
     ui.messageLabel:SetText(g and L.UI_MESSAGE:format(key) or L.UI_NO_GUILD)
     ui.permission:SetText(g and (ns.CanEditGuild() and L.UI_OFFICER or L.UI_READONLY) or "")
-    ui.save:SetText(L.UI_SAVE)
-    ui.preview:SetText(L.UI_PREVIEW)
-    ui.default:SetText(L.UI_DEFAULT)
+    ui.message.ApplyTexts()
     SetCheckLabel(ui.enabled, L.UI_ENABLED)
     SetCheckLabel(ui.lock, L.UI_LOCK)
     SetCheckLabel(ui.minimap, L.UI_MINIMAP)
@@ -133,7 +100,6 @@ local function ApplyTexts()
     ui.credit.text:SetText(L.UI_DEVELOPED)
     ui.linkHint:SetText(L.UI_COPY)
     ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(math.floor(ui.cooldown:GetValue() + 0.5)))
-    UpdateCounter()
 end
 
 local function UpdateLanguageButtons()
@@ -147,23 +113,13 @@ end
 local function Load()
     local db = ns.DB()
     local g, key = ns.GuildData()
-    if g then
-        local canEdit = ns.CanEditGuild()
-        ui.edit:SetText(ns.GetMessage(g, key))
-        ui.cooldown:SetValue(g.cooldown)
-        ui.preview:Enable()
-        ui.edit:Enable()
-        ui.save:Enable()
-        ui.default:Enable()
-        if canEdit then ui.cooldown:Enable() else ui.cooldown:Disable() end
-    else
-        ui.edit:SetText("")
-        ui.edit:Disable()
-        ui.save:Disable()
-        ui.default:Disable()
-        ui.preview:Disable()
-        ui.cooldown:Disable()
+    local m = ui.message
+    for _, widget in ipairs({ m.edit, m.save, m.preview, m.default }) do
+        if g then widget:Enable() else widget:Disable() end
     end
+    m.edit:SetText(g and ns.GetMessage(g, key) or "")
+    if g then ui.cooldown:SetValue(g.cooldown) end
+    if g and ns.CanEditGuild() then ui.cooldown:Enable() else ui.cooldown:Disable() end
     ui.enabled:SetChecked(db.enabled)
     ui.lock:SetChecked(db.locked)
     ui.minimap:SetChecked(not (db.minimap and db.minimap.hide))
@@ -213,120 +169,36 @@ local function CreateWindow()
     ui.permission = Label(general, "GameFontDisableSmall")
     ui.permission:SetPoint("TOPLEFT", 18, -54)
 
-    local box = CreateFrame("Frame", nil, general, "BackdropTemplate")
-    box:SetPoint("TOPLEFT", 16, -72)
-    box:SetSize(WIDTH - 32, 96)
-    box:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 14,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    box:SetBackdropColor(0, 0, 0, 0.6)
-    box:SetBackdropBorderColor(0.9, 0.5, 0.1, 0.9)
-
-    local scroll = CreateFrame("ScrollFrame", "GuildHeraldConfigScroll", box, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 8, -8)
-    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
-
-    ui.edit = CreateFrame("EditBox", nil, scroll)
-    ui.edit:SetMultiLine(true)
-    ui.edit:SetMaxBytes(1024)
-    ui.edit:SetAutoFocus(false)
-    ui.edit:SetFontObject(ChatFontNormal)
-    ui.edit:SetWidth(WIDTH - 72)
-    ui.edit:SetScript("OnEscapePressed", ui.edit.ClearFocus)
-    ui.edit:SetScript("OnTextChanged", UpdateCounter)
-    scroll:SetScrollChild(ui.edit)
-    box:EnableMouse(true)
-    box:SetScript("OnMouseDown", function() ui.edit:SetFocus() end)
-
-    ui.counter = Label(general, "GameFontNormalSmall")
-    ui.counter:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", -4, -4)
-
-    ui.status = Label(general, "GameFontNormalSmall")
-    ui.status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 4, -4)
-    ui.status:SetPoint("RIGHT", ui.counter, "LEFT", -8, 0)
-    ui.status:SetJustifyH("LEFT")
-
-    -- Message buttons.
-    local function MakeButton(width)
-        local b = CreateFrame("Button", nil, general, "UIPanelButtonTemplate")
-        b:SetSize(width, 24)
-        return b
-    end
-
-    ui.save = MakeButton(120)
-    ui.save:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -24)
     -- Saves the personal message; officers also send the guild cooldown.
-    local function SaveConfig(text)
+    ui.message = W.MessageEditor(general, "GuildHeraldConfigScroll", -72, WIDTH, 96, function(text)
         local ok, err = ns.SaveSettings(text, ui.cooldown:GetValue())
-        if ok then
-            ui.edit:ClearFocus()
-            Load()
-            ShowStatus(L.UI_SAVED)
-        else
-            ShowStatus(err, 1, 0.3, 0.3)
-        end
-    end
-
-    ui.save:SetScript("OnClick", function() SaveConfig(ui.edit:GetText()) end)
-
-    ui.preview = MakeButton(120)
-    ui.preview:SetPoint("LEFT", ui.save, "RIGHT", 8, 0)
-    ui.preview:SetScript("OnClick", function()
-        ns.Print(L.PREVIEW)
-        DEFAULT_CHAT_FRAME:AddMessage(ns.SanitizeMessage(ui.edit:GetText()))
+        if ok then Load() end
+        return ok, err
     end)
-
-    ui.default = MakeButton(120)
-    ui.default:SetPoint("LEFT", ui.preview, "RIGHT", 8, 0)
-    ui.default:SetScript("OnClick", function() SaveConfig(nil) end)
 
     -- Options.
-    ui.enabled = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
-    ui.enabled:SetPoint("TOPLEFT", ui.save, "BOTTOMLEFT", -4, -16)
-    ui.enabled:SetScript("OnClick", function(self)
-        ns.DB().enabled = self:GetChecked() and true or false
+    ui.enabled = W.Check(general, function(on)
+        ns.DB().enabled = on
         ns.Refresh()
     end)
+    ui.enabled:SetPoint("TOPLEFT", ui.message.save, "BOTTOMLEFT", -4, -16)
 
-    ui.lock = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
+    ui.lock = W.Check(general, function(on) ns.DB().locked = on end)
     ui.lock:SetPoint("LEFT", ui.enabled, "RIGHT", 110, 0)
-    ui.lock:SetScript("OnClick", function(self)
-        ns.DB().locked = self:GetChecked() and true or false
-    end)
 
-    ui.minimap = CreateFrame("CheckButton", nil, general, "UICheckButtonTemplate")
+    ui.minimap = W.Check(general, ns.SetMinimapIcon)
     ui.minimap:SetPoint("LEFT", ui.lock, "RIGHT", 120, 0)
-    ui.minimap:SetScript("OnClick", function(self)
-        ns.SetMinimapIcon(self:GetChecked() and true or false)
-    end)
 
-    ui.cooldownLabel = Label(general, "GameFontNormal")
+    ui.cooldownLabel = Label(general)
     ui.cooldownLabel:SetPoint("TOPLEFT", ui.enabled, "BOTTOMLEFT", 4, -12)
 
-    ui.cooldown = CreateFrame("Slider", "GuildHeraldConfigCooldown", general, "OptionsSliderTemplate")
+    -- Applied to the guild when the officer presses Save.
+    ui.cooldown = W.Slider(general, "GuildHeraldConfigCooldown", ns.MIN_COOLDOWN, ns.MAX_COOLDOWN, 220,
+        function(value) ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(value)) end)
     ui.cooldown:SetPoint("TOPLEFT", ui.cooldownLabel, "BOTTOMLEFT", 0, -10)
-    ui.cooldown:SetWidth(220)
-    ui.cooldown:SetMinMaxValues(ns.MIN_COOLDOWN, ns.MAX_COOLDOWN)
-    ui.cooldown:SetValueStep(1)
-    if ui.cooldown.SetObeyStepOnDrag then ui.cooldown:SetObeyStepOnDrag(true) end
-    local low = ui.cooldown.Low or _G["GuildHeraldConfigCooldownLow"]
-    local high = ui.cooldown.High or _G["GuildHeraldConfigCooldownHigh"]
-    local text = ui.cooldown.Text or _G["GuildHeraldConfigCooldownText"]
-    if low then low:SetText(tostring(ns.MIN_COOLDOWN)) end
-    if high then high:SetText(tostring(ns.MAX_COOLDOWN)) end
-    if text then text:SetText("") end
-    ui.cooldown:SetScript("OnValueChanged", function(self, value)
-        value = math.floor(value + 0.5)
-        -- Applied to the guild when the officer presses Save.
-        ui.cooldownLabel:SetText(L.UI_COOLDOWN:format(value))
-    end)
 
-    ui.resetPos = MakeButton(140)
+    ui.resetPos = W.Button(general, 140, function() ns.ResetButton() end)
     ui.resetPos:SetPoint("LEFT", ui.cooldown, "RIGHT", 40, 0)
-    ui.resetPos:SetScript("OnClick", function() ns.ResetButton() end)
 
     -- Language.
     ui.languageLabel = Label(general, "GameFontNormal")
@@ -337,10 +209,7 @@ local function CreateWindow()
     local choices = { { code = "auto" } }
     for _, lang in ipairs(ns.LANGUAGES) do choices[#choices + 1] = lang end
     for _, lang in ipairs(choices) do
-        local b = MakeButton(lang.code == "auto" and 64 or 44)
-        b:SetPoint("LEFT", previous, "RIGHT", 10, 0)
-        if lang.label then b:SetText(lang.label) end
-        b:SetScript("OnClick", function()
+        local b = W.Button(general, lang.code == "auto" and 64 or 44, function()
             local db = ns.DB()
             db.language = lang.code ~= "auto" and lang.code or nil
             ns.SetLanguage(db.language)
@@ -349,6 +218,8 @@ local function CreateWindow()
             ns.Refresh()
             ns.UpdateWhisperButton()
         end)
+        b:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+        if lang.label then b:SetText(lang.label) end
         ui.langButtons[lang.code] = b
         previous = b
     end
