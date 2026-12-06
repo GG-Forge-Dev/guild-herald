@@ -291,9 +291,15 @@ local pending
 
 local function ConfirmWhisper()
     if not pending then return end
+    local w = pending.w
     Queue(("W|%s:%d"):format(pending.name, Hour()))
     pending = nil
     events:UnregisterEvent("CHAT_MSG_SYSTEM")
+    if SentToday(w) >= DAILY_CAP then
+        -- Daily cap reached: hide the button and stop scanning until tomorrow.
+        ns.Print(L.WHISPER_CAP:format(DAILY_CAP))
+        ns.ApplyWhisper()
+    end
 end
 
 -- "No player named X": the whisper did not arrive, so it does not count.
@@ -401,27 +407,23 @@ local enableToken = 0
 function UpdateButton()
     if not button then return end
     local w = Settings()
-    if not w or not w.enabled or #candidates == 0 or InCombatLockdown() or InPvP() then
+    if not w or not w.enabled or #candidates == 0 or InCombatLockdown() or InPvP()
+        or SentToday(w) >= DAILY_CAP then
         button:Hide()
         return
     end
-    if SentToday(w) >= DAILY_CAP then
-        button:SetText(L.WHISPER_CAP_BUTTON)
+    button:SetText(L.WHISPER_BUTTON:format(ColoredName(candidates[1]), #candidates))
+    local wait = MIN_INTERVAL - (GetTime() - lastWhisper)
+    if wait > 0 then
+        -- One timer re-enables the button; no per-frame updates.
         button:Disable()
+        enableToken = enableToken + 1
+        local token = enableToken
+        C_Timer.After(wait, function()
+            if token == enableToken then UpdateButton() end
+        end)
     else
-        button:SetText(L.WHISPER_BUTTON:format(ColoredName(candidates[1]), #candidates))
-        local wait = MIN_INTERVAL - (GetTime() - lastWhisper)
-        if wait > 0 then
-            -- One timer re-enables the button; no per-frame updates.
-            button:Disable()
-            enableToken = enableToken + 1
-            local token = enableToken
-            C_Timer.After(wait, function()
-                if token == enableToken then UpdateButton() end
-            end)
-        else
-            button:Enable()
-        end
+        button:Enable()
     end
     button:SetWidth(math.max(170, button:GetFontString():GetStringWidth() + 30))
     button:Show()
@@ -477,6 +479,13 @@ local SCAN_EVENTS = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_
 -- Scanning events are only registered while the feature is on, so it costs
 -- nothing for players who never turn it on.
 local pruned = false
+local resetToken = 0
+
+-- Seconds until the local day changes, which is when the daily count resets.
+local function SecondsToTomorrow()
+    local t = date("*t", GetServerTime())
+    return 86400 - (t.hour * 3600 + t.min * 60 + t.sec) + 5
+end
 
 function ns.ApplyWhisper()
     local w = Settings()
@@ -485,10 +494,21 @@ function ns.ApplyWhisper()
         pruned = true
         PruneSent(w) -- once per session; also counts the list for MAX_SHARED
     end
+    -- At the daily cap nothing is scanned until tomorrow; one timer wakes it up.
+    local capped = on and SentToday(w) >= DAILY_CAP
+    local scan = on and not capped
     for _, e in ipairs(SCAN_EVENTS) do
-        if on then events:RegisterEvent(e) else events:UnregisterEvent(e) end
+        if scan then events:RegisterEvent(e) else events:UnregisterEvent(e) end
     end
-    if on then RequestList() else ns.ClearWhisperList() end
+    resetToken = resetToken + 1
+    if capped then
+        local token = resetToken
+        C_Timer.After(SecondsToTomorrow(), function()
+            if token == resetToken then ns.ApplyWhisper() end
+        end)
+    end
+    if on then RequestList() end
+    if not scan then ns.ClearWhisperList() end
     UpdateButton()
 end
 
