@@ -79,6 +79,8 @@ local function InPvP()
     return inInstance and (kind == "pvp" or kind == "arena")
 end
 
+local Secret = ns.Secret -- players whose data comes as secret values are skipped
+
 -- Forgets whispers older than 30 days. It walks the whole list, so it only
 -- runs at login, at logout and before answering a guildmate.
 local function PruneSent(w)
@@ -112,12 +114,15 @@ end
 
 local function Consider(unit)
     local w = Settings()
-    if not w or not w.enabled or InPvP() then return end
-    if not UnitExists(unit) or not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
-    if UnitFactionGroup(unit) ~= UnitFactionGroup("player") then return end
-    if GetGuildInfo(unit) then return end
+    if not w or not w.enabled or InPvP() or InCombatLockdown() then return end
+    local exists, isPlayer, isMe = UnitExists(unit), UnitIsPlayer(unit), UnitIsUnit(unit, "player")
+    if Secret(exists, isPlayer, isMe) or not exists or not isPlayer or isMe then return end
+    local faction, myFaction, guild = UnitFactionGroup(unit), UnitFactionGroup("player"), GetGuildInfo(unit)
+    if Secret(faction, myFaction, guild) or faction ~= myFaction or guild then return end
     local _, class = UnitClass(unit)
-    if Add(w, GetUnitName(unit, true), UnitLevel(unit), class) then UpdateButton() end
+    local name, level = GetUnitName(unit, true), UnitLevel(unit)
+    if Secret(class, name, level) then return end
+    if Add(w, name, level, class) then UpdateButton() end
 end
 
 -- Results of a /who the player typed. The addon never searches by itself:
@@ -157,14 +162,16 @@ end
 local function ConsiderLater(unit)
     -- Cheap checks first: most units are NPCs, guildmates or already listed,
     -- and those must not create a timer each time.
-    if not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
-    if UnitFactionGroup(unit) ~= UnitFactionGroup("player") then return end
-    local name = GetUnitName(unit, true)
-    if not name or listed[name] or skipped[name] then return end
-    local guid = UnitGUID(unit)
-    if not guid then return end
+    if InCombatLockdown() then return end
+    local isPlayer, isMe = UnitIsPlayer(unit), UnitIsUnit(unit, "player")
+    if Secret(isPlayer, isMe) or not isPlayer or isMe then return end
+    local faction, myFaction = UnitFactionGroup(unit), UnitFactionGroup("player")
+    if Secret(faction, myFaction) or faction ~= myFaction then return end
+    local name, guid = GetUnitName(unit, true), UnitGUID(unit)
+    if Secret(name, guid) or not name or not guid or listed[name] or skipped[name] then return end
     C_Timer.After(1, function()
-        if UnitGUID(unit) == guid then Consider(unit) end
+        local now = UnitGUID(unit)
+        if not Secret(now) and now == guid then Consider(unit) end
     end)
 end
 
@@ -304,7 +311,7 @@ end
 
 -- "No player named X": the whisper did not arrive, so it does not count.
 local function WhisperFailed(message)
-    if not pending or not ERR_CHAT_PLAYER_NOT_FOUND_S
+    if not pending or not ERR_CHAT_PLAYER_NOT_FOUND_S or ns.Secret(message)
         or message ~= ERR_CHAT_PLAYER_NOT_FOUND_S:format(pending.name) then return end
     local w, name = pending.w, pending.name
     pending = nil

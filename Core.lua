@@ -36,6 +36,19 @@ local function PlayerName()
     return UnitName("player")
 end
 
+-- In combat and in some instances the client hands out "secret" values (names,
+-- GUIDs, chat text...) that addons cannot compare or use as table keys.
+-- True if any argument is one; callers then ignore that event.
+local issecretvalue = _G.issecretvalue
+local function Secret(...)
+    if not issecretvalue then return false end
+    for i = 1, select("#", ...) do
+        if issecretvalue((select(i, ...))) then return true end
+    end
+    return false
+end
+ns.Secret = Secret
+
 local function ShortName(sender)
     return Ambiguate(sender or "?", "none")
 end
@@ -450,7 +463,7 @@ local function ApplyConfig(g, from, ts, cooldown, retried)
 end
 
 local function OnAddonMessage(prefix, text, _, sender)
-    if prefix ~= PREFIX or not db then return end
+    if Secret(prefix, text, sender) or prefix ~= PREFIX or not db then return end
     local from = ShortName(sender)
     if from == PlayerName() then return end
     local g = GuildData()

@@ -1,3 +1,7 @@
+# GuildHerald 1.0.4
+
+- Fixed: no more "attempt to compare a secret string value" errors in combat or dungeons. Players whose data the game keeps hidden there are simply skipped.
+
 # GuildHerald 1.0.3
 
 - Half the download size: smaller logo and icon, and the Lua files ship without comments.
