@@ -1,3 +1,7 @@
+# GuildHerald 1.0.1
+
+- Fixed: the "Zones on cooldown" list and the whisper button now switch language right away when you change it in the settings.
+
 # GuildHerald 1.0.0
 
 First public release, for World of Warcraft Forever.
