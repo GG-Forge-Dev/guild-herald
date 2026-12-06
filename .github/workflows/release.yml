@@ -23,6 +23,11 @@ jobs:
         with:
           fetch-depth: 0 # the packager reads previous tags
 
+      # Smaller download: our Lua files go out without comments (same lines).
+      # The libraries in Libs/ keep theirs, which carry their licenses.
+      - name: Strip comments
+        run: python3 .github/strip_comments.py *.lua
+
       - uses: BigWigsMods/packager@v2
         with:
           pandoc: "false" # only needed for WoWInterface
