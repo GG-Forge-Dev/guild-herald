@@ -8,3 +8,4 @@ ignore:
   - README.md
   - README.es.md
   - CHANGELOG.md
+  - docs

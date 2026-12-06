@@ -6,6 +6,12 @@ A free recruiting addon for **World of Warcraft Forever**. Post your guild's rec
 
 Made by **[GG Forge](https://gg-forge.com/en/?ref=guildherald)**. Free and open source (MIT license).
 
+Get it on [CurseForge](https://www.curseforge.com/wow/addons/guildherald), [Wago](https://addons.wago.io/addons/guildherald) or [GitHub Releases](https://github.com/GG-Forge-Dev/guild-herald/releases).
+
+| General tab | Whispers tab |
+| --- | --- |
+| ![General tab](docs/screenshots/general.png) | ![Whispers tab](docs/screenshots/whispers.png) |
+
 ## How it works
 
 1. You enter a zone, for example Tanaris.
