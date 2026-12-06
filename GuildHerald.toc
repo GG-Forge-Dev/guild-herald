@@ -9,6 +9,7 @@
 ## IconTexture: Interface\AddOns\GuildHerald\Media\Icon
 ## X-Website: https://gg-forge.com
 ## X-License: MIT
+## X-Curse-Project-ID: 1854722
 ## SavedVariables: GuildHeraldDB
 ## AllowLoadGameType: camelot
 
