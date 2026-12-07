@@ -1,3 +1,8 @@
+# GuildHerald 1.0.6
+
+- Fixed: after posting to General, 1.0.5 could say the channel had not taken the message even though it went out, so the zone did not go on cooldown. The addon now recognizes your own message by your character, even when the game shows your name with the realm.
+- Fixed: your own hidden guild messages are ignored again on clients that add the realm to names, so you are not counted twice in a zone's turns.
+
 # GuildHerald 1.0.5
 
 - The minimum cooldown per zone goes up from 5 to 10 minutes, so General channels see the guild's message less often. Guilds that had it below 10 minutes now use 10.

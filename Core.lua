@@ -32,8 +32,13 @@ local function Print(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cffff9900GuildHerald|r: " .. text)
 end
 
+-- Our name in the same form as the senders of chat and addon messages, which
+-- may keep the realm ("Name-Realm") on some clients, so both compare equal.
 local function PlayerName()
-    return UnitName("player")
+    local name = UnitName("player")
+    local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+    if not realm or realm == "" then return name end
+    return Ambiguate(name .. "-" .. realm, "none")
 end
 
 -- In combat and in some instances the client hands out "secret" values (names,
@@ -353,13 +358,22 @@ local function PostFailed()
     Refresh()
 end
 
--- Same arguments for CHAT_MSG_CHANNEL and CHAT_MSG_CHANNEL_NOTICE; the 8th
--- is the channel number.
-local function OnConfirmEvent(_, event, text, sender, _, _, _, _, _, index)
-    if not pending or Secret(text, sender, index) or index ~= pending.channel then return end
+-- Whether a channel line is ours. The GUID is the sure way; the sender can
+-- come with the realm ("Name-Realm"), so the name is compared without it.
+local function IsMe(sender, guid)
+    if guid and not Secret(guid) then return guid == UnitGUID("player") end
+    if not sender or Secret(sender) then return false end
+    return sender:match("^[^-]+") == UnitName("player")
+end
+
+-- Same arguments for CHAT_MSG_CHANNEL and CHAT_MSG_CHANNEL_NOTICE: the 1st is
+-- the text (the notice type), the 2nd the sender, the 8th the channel number
+-- and the 12th the sender's GUID.
+local function OnConfirmEvent(_, event, text, sender, _, _, _, _, _, index, _, _, _, guid)
+    if not pending or Secret(index) or index ~= pending.channel then return end
     if event == "CHAT_MSG_CHANNEL" then
-        if ShortName(sender) == PlayerName() then PostConfirmed() end
-    elseif FAILED_NOTICES[text] then
+        if IsMe(sender, guid) then PostConfirmed() end
+    elseif not Secret(text) and FAILED_NOTICES[text] then
         PostFailed()
     end
 end
