@@ -6,7 +6,7 @@ A free recruiting addon for **World of Warcraft Forever**. Post your guild's rec
 
 Made by **[GG Forge](https://gg-forge.com/en/?ref=guildherald)**. Free and open source (MIT license).
 
-Get it on [CurseForge](https://www.curseforge.com/wow/addons/guildherald), [Wago](https://addons.wago.io/addons/guildherald) or [GitHub Releases](https://github.com/GG-Forge-Dev/guild-herald/releases).
+Get it on [CurseForge](https://www.curseforge.com/wow/addons/guildherald) or [Wago](https://addons.wago.io/addons/guildherald).
 
 | General tab | Whispers tab |
 | --- | --- |
@@ -65,7 +65,7 @@ The minimap icon can be collected by minimap button bags such as MinimapButtonBu
 
 ## Installation
 
-Install it with the CurseForge or Wago app, or download the zip of the latest version from [GitHub Releases](https://github.com/GG-Forge-Dev/guild-herald/releases) and extract it into:
+Install it with the CurseForge or Wago app, or download the zip of the latest version from CurseForge or Wago and extract it into:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\

@@ -6,7 +6,7 @@ Addon de World of Warcraft Forever para reclutar en el canal General de cada zon
 
 Hecho por **GG Forge**. Gratis y de código abierto (licencia MIT).
 
-Descárgalo en [CurseForge](https://www.curseforge.com/wow/addons/guildherald), [Wago](https://addons.wago.io/addons/guildherald) o [GitHub Releases](https://github.com/GG-Forge-Dev/guild-herald/releases).
+Descárgalo en [CurseForge](https://www.curseforge.com/wow/addons/guildherald) o [Wago](https://addons.wago.io/addons/guildherald).
 
 | Pestaña General | Pestaña Susurros |
 | --- | --- |
@@ -33,7 +33,7 @@ No aparece en mazmorras, banda, campos de batalla ni arenas, ni durante el comba
 
 ## Instalación
 
-Instálalo con la app de CurseForge o de Wago, o descarga el zip de la última versión en [GitHub Releases](https://github.com/GG-Forge-Dev/guild-herald/releases) y descomprímelo en:
+Instálalo con la app de CurseForge o de Wago, o descarga el zip de la última versión en CurseForge o Wago y descomprímelo en:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\
