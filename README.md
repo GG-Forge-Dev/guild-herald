@@ -42,7 +42,7 @@ Off by default. Turn it on in the **Whispers** tab of the settings window.
 - A second button appears, "Whisper Name (n)". **Each click sends exactly one whisper.** Right click skips, Ctrl + click opens the settings, Shift + drag moves it. You can also bind a key.
 - Anti-spam limits that cannot be changed:
   - 20 seconds between whispers.
-  - At most 99 a day. If the player has logged off, the whisper does not count. Once you reach the limit, the button hides and the addon stops looking for players until the next day.
+  - At most 99 every 12 hours: each whisper stops counting 12 hours after you sent it. If the player has logged off, the whisper does not count. Once you reach the limit, the button hides and the addon stops looking for players until your oldest whisper is 12 hours old; it tells you how long that is.
   - Never the same player twice in 30 days, **counting the whole guild**: each whisper is shared through the hidden addon channel, so two guildmates never whisper the same person.
 
 Mass whispers can lead to reports and account silences, so these limits protect the people who use the addon.

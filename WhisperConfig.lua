@@ -11,7 +11,7 @@ local ui = {}
 
 local function UpdateStats()
     local today, listed = ns.WhisperStats()
-    ui.stats:SetText(L.W_STATS:format(today, ns.DAILY_CAP, listed))
+    ui.stats:SetText(L.W_STATS:format(today, ns.WHISPER_CAP, listed))
 end
 
 local function ApplyTexts()

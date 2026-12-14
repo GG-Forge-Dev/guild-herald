@@ -1,3 +1,7 @@
+# GuildHerald 1.0.7
+
+- Whisper limit: 99 every 12 hours instead of 99 a day. Each whisper stops counting 12 hours after it was sent, so the limit frees up little by little instead of all at once at midnight. When you reach it, the addon tells you how long until the next whisper.
+
 # GuildHerald 1.0.6
 
 - Fixed: after posting to General, 1.0.5 could say the channel had not taken the message even though it went out, so the zone did not go on cooldown. The addon now recognizes your own message by your character, even when the game shows your name with the realm.

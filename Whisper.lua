@@ -2,7 +2,7 @@
 -- Off by default. Collects players without a guild (nameplates, target,
 -- mouseover, and the results of the /who searches the player types) and
 -- whispers ONE of them per click, with anti-spam limits:
--- 20 seconds between whispers, 99 per day, and never the same player twice
+-- 20 seconds between whispers, 99 every 12 hours, and never the same player twice
 -- in 30 days. It never whispers on its own.
 -- The 30-day list is shared with the guild through hidden addon messages, so
 -- two members never whisper the same player.
@@ -11,7 +11,8 @@ local _, ns = ...
 local L = ns.L
 
 local MIN_INTERVAL = 20         -- seconds between whispers
-local DAILY_CAP = 99
+local CAP = 99                  -- whispers allowed in any 12-hour window
+local WINDOW = 12 * 3600        -- each whisper stops counting 12 hours after it was sent
 local REMEMBER = 30 * 86400     -- never whisper the same player again for 30 days
 local CANDIDATE_TTL = 30 * 60   -- forget players seen more than 30 minutes ago
 local HOUR = 3600               -- shared times travel in hours to keep messages short
@@ -30,7 +31,7 @@ local events = CreateFrame("Frame")
 local UpdateButton
 
 ns.WHISPER_CLASSES = CLASSES
-ns.DAILY_CAP = DAILY_CAP
+ns.WHISPER_CAP = CAP
 
 -- Whisper settings of the current guild.
 local function Settings()
@@ -45,19 +46,36 @@ local function Settings()
         for _, class in ipairs(CLASSES) do w.classes[class] = true end
     end
     w.sent = w.sent or {}
+    -- Times of my own whispers in the last 12 hours (oldest first). Until 1.0.6
+    -- the count reset each day; that count is dropped.
+    w.times = w.times or {}
+    w.day, w.count = nil, nil
     return w, key
 end
 
-local function Today()
-    return date("%Y-%m-%d", GetServerTime())
+-- Whispers sent in the last 12 hours; older ones are forgotten.
+local function SentRecent(w)
+    local times, now = w.times, GetServerTime()
+    while times[1] and now - times[1] >= WINDOW do table.remove(times, 1) end
+    return #times
 end
 
-local function SentToday(w)
-    if w.day ~= Today() then
-        w.day = Today()
-        w.count = 0
-    end
-    return w.count or 0
+-- Seconds until the oldest whisper of the window stops counting.
+local function SecondsToFree(w)
+    local oldest = w.times[1]
+    if not oldest then return 0 end
+    return math.max(0, oldest + WINDOW - GetServerTime())
+end
+
+-- "3 h 05 min" / "12 min".
+local function Duration(seconds)
+    local minutes = math.max(1, math.ceil(seconds / 60))
+    if minutes < 60 then return ("%d min"):format(minutes) end
+    return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
+end
+
+local function CapMessage(w)
+    return L.WHISPER_CAP:format(CAP, Duration(SecondsToFree(w)))
 end
 
 local function Message(w, key)
@@ -302,9 +320,10 @@ local function ConfirmWhisper()
     Queue(("W|%s:%d"):format(pending.name, Hour()))
     pending = nil
     events:UnregisterEvent("CHAT_MSG_SYSTEM")
-    if SentToday(w) >= DAILY_CAP then
-        -- Daily cap reached: hide the button and stop scanning until tomorrow.
-        ns.Print(L.WHISPER_CAP:format(DAILY_CAP))
+    if SentRecent(w) >= CAP then
+        -- Cap reached: hide the button and stop scanning until a whisper is
+        -- 12 hours old.
+        ns.Print(CapMessage(w))
         ns.ApplyWhisper()
     end
 end
@@ -313,14 +332,16 @@ end
 local function WhisperFailed(message)
     if not pending or not ERR_CHAT_PLAYER_NOT_FOUND_S or ns.Secret(message)
         or message ~= ERR_CHAT_PLAYER_NOT_FOUND_S:format(pending.name) then return end
-    local w, name = pending.w, pending.name
+    local w, name, at = pending.w, pending.name, pending.at
     pending = nil
     events:UnregisterEvent("CHAT_MSG_SYSTEM")
     if w.sent[name] then
         w.sent[name] = nil
         w.sentCount = math.max(0, (w.sentCount or 1) - 1)
     end
-    w.count = math.max(0, SentToday(w) - 1)
+    for i = #w.times, 1, -1 do
+        if w.times[i] == at then table.remove(w.times, i) break end
+    end
     lastWhisper = -MIN_INTERVAL -- the next one can go right away
     ns.Print(L.WHISPER_FAILED:format(Ambiguate(name, "none")))
     UpdateButton()
@@ -339,8 +360,8 @@ function GuildHerald_WhisperNext()
         ns.Print(L.WHISPER_WAIT:format(math.ceil(wait)))
         return
     end
-    if SentToday(w) >= DAILY_CAP then
-        ns.Print(L.WHISPER_CAP:format(DAILY_CAP))
+    if SentRecent(w) >= CAP then
+        ns.Print(CapMessage(w))
         UpdateButton()
         return
     end
@@ -351,16 +372,17 @@ function GuildHerald_WhisperNext()
     table.remove(candidates, 1)
     listed[c.name] = nil
     if not w.sent[c.name] then w.sentCount = (w.sentCount or 0) + 1 end
-    w.sent[c.name] = GetServerTime()
-    w.count = SentToday(w) + 1
+    local now = GetServerTime()
+    w.sent[c.name] = now
+    w.times[#w.times + 1] = now
     lastWhisper = GetTime()
-    pending = { name = c.name, w = w }
+    pending = { name = c.name, w = w, at = now }
     events:RegisterEvent("CHAT_MSG_SYSTEM")
     local sent = pending
     C_Timer.After(CONFIRM_DELAY, function()
         if pending == sent then ConfirmWhisper() end
     end)
-    ns.Print(L.WHISPER_SENT:format(ColoredName(c), w.count, DAILY_CAP))
+    ns.Print(L.WHISPER_SENT:format(ColoredName(c), #w.times, CAP))
     UpdateButton()
     if ns.RefreshWhisperConfig then ns.RefreshWhisperConfig() end
 end
@@ -384,7 +406,7 @@ function ns.WhisperStats()
     local w = Settings()
     if not w then return 0, 0 end
     Prune(w)
-    return SentToday(w), #candidates
+    return SentRecent(w), #candidates
 end
 
 -- Button ---------------------------------------------------------------------
@@ -415,7 +437,7 @@ function UpdateButton()
     if not button then return end
     local w = Settings()
     if not w or not w.enabled or #candidates == 0 or InCombatLockdown() or InPvP()
-        or SentToday(w) >= DAILY_CAP then
+        or SentRecent(w) >= CAP then
         button:Hide()
         return
     end
@@ -488,12 +510,6 @@ local SCAN_EVENTS = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_
 local pruned = false
 local resetToken = 0
 
--- Seconds until the local day changes, which is when the daily count resets.
-local function SecondsToTomorrow()
-    local t = date("*t", GetServerTime())
-    return 86400 - (t.hour * 3600 + t.min * 60 + t.sec) + 5
-end
-
 function ns.ApplyWhisper()
     local w = Settings()
     local on = w and w.enabled
@@ -501,8 +517,9 @@ function ns.ApplyWhisper()
         pruned = true
         PruneSent(w) -- once per session; also counts the list for MAX_SHARED
     end
-    -- At the daily cap nothing is scanned until tomorrow; one timer wakes it up.
-    local capped = on and SentToday(w) >= DAILY_CAP
+    -- At the cap nothing is scanned until the oldest whisper is 12 hours old;
+    -- one timer wakes it up.
+    local capped = on and SentRecent(w) >= CAP
     local scan = on and not capped
     for _, e in ipairs(SCAN_EVENTS) do
         if scan then events:RegisterEvent(e) else events:UnregisterEvent(e) end
@@ -510,7 +527,7 @@ function ns.ApplyWhisper()
     resetToken = resetToken + 1
     if capped then
         local token = resetToken
-        C_Timer.After(SecondsToTomorrow(), function()
+        C_Timer.After(SecondsToFree(w) + 5, function()
             if token == resetToken then ns.ApplyWhisper() end
         end)
     end
