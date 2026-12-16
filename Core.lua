@@ -225,6 +225,21 @@ local function UpdateOnline()
     end
 end
 
+-- true if the player is in our guild. The roster is complete even when the
+-- game has not yet sent a unit's guild (far away, dead...), so whispers never
+-- go to a guildmate.
+function ns.IsGuildmate(name)
+    if type(name) ~= "string" or name == "" then return false end
+    UpdateOnline()
+    if ranks[ShortName(name)] then return true end
+    local exists = C_GuildInfo and C_GuildInfo.MemberExistsByName
+    if exists then
+        local ok, yes = pcall(exists, name)
+        if ok and not ns.Secret(yes) and yes == true then return true end
+    end
+    return false
+end
+
 -- Returns whether it is our turn in this zone, who has the turn, the seconds
 -- until the button must change (nil when we are alone) and whether we are in
 -- the quiet end of our own turn.

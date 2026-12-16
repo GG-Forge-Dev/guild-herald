@@ -109,12 +109,24 @@ local function PruneSent(w)
     w.sentCount = count
 end
 
+-- Guildmates and people in my group are never whispered, whatever the game
+-- said about their guild when they were seen.
+local function Excluded(name)
+    if ns.IsGuildmate(name) then return true end
+    local ok, party = pcall(UnitInParty, name)
+    local okR, raid = pcall(UnitInRaid, name)
+    party = ok and not Secret(party) and party
+    raid = okR and not Secret(raid) and raid
+    return party and true or raid ~= nil and raid ~= false
+end
+
 -- Drops candidates that no longer qualify.
 local function Prune(w)
     local now = GetServerTime()
     for i = #candidates, 1, -1 do
         local c = candidates[i]
-        if now - c.seen > CANDIDATE_TTL or not Passes(w, c.level, c.class) or Recently(w, c.name) then
+        if now - c.seen > CANDIDATE_TTL or not Passes(w, c.level, c.class) or Recently(w, c.name)
+            or Excluded(c.name) then
             listed[c.name] = nil
             table.remove(candidates, i)
         end
@@ -124,7 +136,7 @@ end
 -- Adds a player without a guild to the list if it passes the filters.
 local function Add(w, name, level, class)
     if not name or name == "" or name == UNKNOWNOBJECT or listed[name] or skipped[name] or Recently(w, name) then return false end
-    if #candidates >= MAX_CANDIDATES or not Passes(w, level, class) then return false end
+    if #candidates >= MAX_CANDIDATES or not Passes(w, level, class) or Excluded(name) then return false end
     listed[name] = true
     candidates[#candidates + 1] = { name = name, level = level, class = class, seen = GetServerTime() }
     return true

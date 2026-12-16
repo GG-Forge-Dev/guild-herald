@@ -1,3 +1,7 @@
+# GuildHerald 1.0.9
+
+- Whisper recruiting never whispers a guildmate or someone in your group: it checks the guild roster, which is complete even when the game has not yet sent a player's guild (far away or dead). Before, a guildmate could get the recruiting whisper.
+
 # GuildHerald 1.0.8
 
 - Turns are now one player at a time instead of two, so two guildmates can no longer post in General at the same moment.
