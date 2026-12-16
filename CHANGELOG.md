@@ -1,3 +1,8 @@
+# GuildHerald 1.0.8
+
+- Turns are now one player at a time instead of two, so two guildmates can no longer post in General at the same moment.
+- The button hides in the last 3 seconds of each turn, so a post made right at the end reaches the others before the next turn starts.
+
 # GuildHerald 1.0.7
 
 - Whisper limit: 99 every 12 hours instead of 99 a day. Each whisper stops counting 12 hours after it was sent, so the limit frees up little by little instead of all at once at midnight. When you reach it, the addon tells you how long until the next whisper.

@@ -19,9 +19,9 @@ Descárgalo en [CurseForge](https://www.curseforge.com/wow/addons/guildherald) o
 3. Si la zona está libre, aparece un botón pequeño: **"Reclutar en Tanaris"**.
 4. Al pulsarlo, el mensaje sale por el canal General de la zona y el addon avisa al resto de la guild. Al resto se le oculta el botón para esa zona hasta que pase el cooldown.
 
-### Turnos de 2 en 2
+### Turnos de uno en uno
 
-Si hay varios miembros de la guild con el addon en la misma zona, el botón no les sale a todos a la vez: les sale a 2. Si en 30 segundos ninguno de los dos publica, el turno pasa a los 2 siguientes, y así en rueda. Así no salen varios mensajes de la misma guild a la vez. Las guilds distintas no se afectan entre sí.
+Si hay varios miembros de la guild con el addon en la misma zona, el botón no les sale a todos a la vez: le sale a uno solo. Si en 30 segundos no publica, el turno pasa al siguiente, y así en rueda. En los últimos 3 segundos de cada turno el botón se oculta, para que una publicación hecha justo al final llegue a los demás antes de que empiece el turno siguiente. Así no salen varios mensajes de la misma guild a la vez. Las guilds distintas no se afectan entre sí.
 
 Cada addon avisa en secreto a la guild de en qué zona está su jugador, por el canal oculto de addons (no aparece en ningún chat). Todos ordenan los nombres de la misma forma y llegan solos a la misma conclusión de a quién le toca, sin servidor. Si con la tecla asignada intentas publicar fuera de tu turno, el addon te dice a quién le toca.
 

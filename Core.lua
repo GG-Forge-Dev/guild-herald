@@ -13,8 +13,11 @@ local MEDIA = "Interface\\AddOns\\GuildHerald\\Media\\"
 local MIN_COOLDOWN = 10 -- minutes; nobody can go lower, to keep channels clean
 local MAX_COOLDOWN = 60
 local OFFICER_RANK = 1  -- rank index 0 is the guild master, 1 the officers
-local TURN_SIZE = 2     -- members who see the button at the same time
-local TURN_SECONDS = 30 -- then the turn passes to the next ones
+local TURN_SIZE = 1     -- members who see the button at the same time
+local TURN_SECONDS = 30 -- then the turn passes to the next one
+local TURN_GUARD = 3    -- last seconds of a turn without the button, so a post
+                        -- made right at the end reaches the others before
+                        -- the next turn starts
 
 local db            -- GuildHeraldDB (account wide)
 local dismissed = {} -- maps hidden with right click until the next zone change
@@ -222,8 +225,9 @@ local function UpdateOnline()
     end
 end
 
--- Returns whether it is our turn in this zone, who has the turn, and the
--- seconds until the turn changes (nil when everyone has the button).
+-- Returns whether it is our turn in this zone, who has the turn, the seconds
+-- until the button must change (nil when we are alone) and whether we are in
+-- the quiet end of our own turn.
 local function Turn(mapID)
     UpdateOnline()
     local me = PlayerName()
@@ -244,7 +248,10 @@ local function Turn(mapID)
         current[#current + 1] = names[i]
         if names[i] == me then mine = true end
     end
-    return mine, current, TURN_SECONDS - now % TURN_SECONDS
+    local left = TURN_SECONDS - now % TURN_SECONDS
+    if not mine then return false, current, left, false end
+    if left <= TURN_GUARD then return false, current, left, true end
+    return true, current, left - TURN_GUARD, false
 end
 
 local function SendPresence(force)
@@ -396,7 +403,8 @@ function GuildHerald_Post()
         Print(L.LOCKDOWN)
         return
     end
-    local mine, current = Turn(mapID)
+    local mine, current, _, guard = Turn(mapID)
+    if guard then return end -- end of our turn: the button is already hidden
     if not mine then
         Print(L.NOT_YOUR_TURN:format(table.concat(current, ", ")))
         return

@@ -23,9 +23,9 @@ Why a click? Blizzard does not let addons write to public channels without an ac
 
 It does not show up in dungeons, raids, battlegrounds, arenas or combat.
 
-### Turns, two players at a time
+### Turns, one player at a time
 
-When several guildmates with the addon are in the same zone, the button does not appear for all of them at once: it appears for 2. If neither posts within 30 seconds, the turn passes to the next 2, and so on. Every client sorts the names the same way and reaches the same answer on its own, so no server is needed. Different guilds never affect each other.
+When several guildmates with the addon are in the same zone, the button does not appear for all of them at once: it appears for only one. If they don't post within 30 seconds, the turn passes to the next one, and so on. In the last 3 seconds of each turn the button hides, so a post made right at the end reaches the others before the next turn starts. Every client sorts the names the same way and reaches the same answer on its own, so no server is needed. Different guilds never affect each other.
 
 ### Message and cooldown
 
