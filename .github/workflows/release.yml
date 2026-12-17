@@ -22,6 +22,15 @@ jobs:
         with:
           fetch-depth: 0 # the packager reads previous tags
 
+      # Nothing is published if the addon fails its checks or tests.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-fund --no-audit
+        working-directory: tools
+      - run: node tools/check.js
+      - run: node tools/test.js
+
       # Smaller download: our Lua files go out without comments (same lines).
       # The libraries in Libs/ keep theirs, which carry their licenses.
       - name: Strip comments
