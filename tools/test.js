@@ -37,16 +37,20 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 function pushString(L, s) {
   lua.lua_pushstring(L, to_luastring(s));
 }
-function pushFiles(L, list) {
+// Deja en la pila una lista de Lua; pushItem apila cada elemento.
+function pushList(L, list, pushItem) {
   lua.lua_createtable(L, list.length, 0);
-  list.forEach((rel, i) => {
-    lua.lua_createtable(L, 0, 2);
-    pushString(L, rel);
-    lua.lua_setfield(L, -2, to_luastring("path"));
-    pushString(L, read(rel));
-    lua.lua_setfield(L, -2, to_luastring("code"));
+  list.forEach((item, i) => {
+    pushItem(L, item);
     lua.lua_rawseti(L, -2, i + 1);
   });
+}
+function pushFile(L, rel) {
+  lua.lua_createtable(L, 0, 2);
+  pushString(L, rel);
+  lua.lua_setfield(L, -2, to_luastring("path"));
+  pushString(L, read(rel));
+  lua.lua_setfield(L, -2, to_luastring("code"));
 }
 function setGlobal(L, name, push) {
   push();
@@ -60,22 +64,10 @@ for (const locale of ["enUS", "esES", "ptBR"]) {
   setGlobal(L, "ADDON_NAME", () => pushString(L, addon));
   setGlobal(L, "WOW_LOCALE", () => pushString(L, locale));
   setGlobal(L, "MOCK", () => pushString(L, read("tests/wow_mock.lua")));
-  setGlobal(L, "SOURCES", () => pushFiles(L, sources));
-  setGlobal(L, "TESTS", () => pushFiles(L, tests.map((t) => "tests/" + t)));
-  setGlobal(L, "SAVED", () => {
-    lua.lua_createtable(L, saved.length, 0);
-    saved.forEach((s, i) => {
-      pushString(L, s);
-      lua.lua_rawseti(L, -2, i + 1);
-    });
-  });
-  setGlobal(L, "BINDING_FUNCS", () => {
-    lua.lua_createtable(L, bindingFuncs.length, 0);
-    bindingFuncs.forEach((s, i) => {
-      pushString(L, s);
-      lua.lua_rawseti(L, -2, i + 1);
-    });
-  });
+  setGlobal(L, "SOURCES", () => pushList(L, sources, pushFile));
+  setGlobal(L, "TESTS", () => pushList(L, tests.map((t) => "tests/" + t), pushFile));
+  setGlobal(L, "SAVED", () => pushList(L, saved, pushString));
+  setGlobal(L, "BINDING_FUNCS", () => pushList(L, bindingFuncs, pushString));
   if (lauxlib.luaL_loadbuffer(L, to_luastring(read("tests/run.lua")), null, to_luastring("@tests/run.lua")) !== 0) {
     throw new Error(lua.lua_tojsstring(L, -1));
   }
