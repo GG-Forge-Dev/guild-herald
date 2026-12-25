@@ -492,13 +492,12 @@ end
 
 local function SendState(g)
     Prune(g)
-    local parts = {}
-    local text = "S|"
+    local text, separator = "S|", ""
     for key, e in pairs(g.posts) do
         local entry = ("%s:%d:%s:%d"):format(key, e.t, e.by or "?", e.cd or g.cooldown)
         if #text + #entry + 1 > 250 then break end
-        parts[#parts + 1] = entry
-        text = "S|" .. table.concat(parts, ",")
+        text = text .. separator .. entry
+        separator = ","
     end
     -- Sent even when empty, so the other members know the request was answered.
     SendAddon(text)
